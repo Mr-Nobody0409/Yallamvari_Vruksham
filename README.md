@@ -1,0 +1,201 @@
+# Family Roots — private family tree manager
+
+Single-owner, private family tree site. No registration, no public pages.
+Next.js frontend + FastAPI backend + PostgreSQL.
+
+## Architecture
+
+```
+Browser
+  │  same-origin fetch to /api/*, httpOnly cookie ft_token
+  ▼
+Next.js (App Router)                    FastAPI
+  ├─ middleware.ts  checks JWT          ├─ verifies the same JWT on every route
+  ├─ app/api/[...path] proxy ─────────► ├─ SQLAlchemy 2 models
+  └─ 12 pages, EN/TE i18n               └─ BFS graph traversal
+                                              │
+                                        PostgreSQL
+```
+
+- Passwords: bcrypt hash from env (`OWNER_PASSWORD_HASH`). No plaintext password is stored.
+- Session: HS256 JWT in an httpOnly, SameSite=Lax cookie. `middleware.ts` verifies it for UI routes; FastAPI verifies it for every API route (only `/api/auth/login` and `/api/health` are open).
+- The Next.js proxy keeps the cookie same-origin, so the browser never holds a cross-site cookie and the backend URL stays hidden from the client.
+
+## PostgreSQL schema
+
+```
+users(id, username UNIQUE, password_hash, created_at)
+
+families(id, name, surname, village, root_member_id → members.id,
+         is_favorite bool, created_at)
+
+members(id, name, surname, village, created_at)          -- one row per person
+
+family_members(family_id → families.id, member_id → members.id,
+               PRIMARY KEY(family_id, member_id))         -- many-to-many, dedup identity
+
+relationships(id, rel_type 'parent_child' | 'spouse',
+              member_a_id → members.id, member_b_id → members.id,
+              is_intercaste bool, created_at,
+              UNIQUE(rel_type, member_a_id, member_b_id))
+```
+
+- `parent_child`: `member_a` is the parent, `member_b` is the child (directed).
+- `spouse`: undirected edge. `is_intercaste` colors the edge amber/purple and adds a badge.
+- Deleting a member or family cascades to links and relationships. Deleting a member clears `root_member_id`.
+
+Tables are created at startup by `backend/app/init_db.py` (`create_all`, idempotent), which also syncs the owner account from env.
+
+## Verified path logic (BFS)
+
+`backend/app/graph.py`:
+
+1. Load all relationship rows into an undirected adjacency list: `a→b`, `b→a`.
+2. BFS from the start member to the target member. First time the queue reaches the target, walk back through `prev` to get the edge sequence.
+3. Return the ordered people plus one step per edge, with `is_intercaste` copied from the database row. No inference, no guessed links.
+4. Family connection: BFS from all members of family A at once to any member of family B. Shared members return a zero-step link.
+
+Complexity: O(V + E) per query.
+
+## Tree layout
+
+`GET /api/tree/family/{id}` returns the family members plus spouses one hop outside the family. Generations come from parent links (roots = 0, child = deepest parent + 1, cycle-safe). The frontend lays out one row per generation, draws parent-child curves and marriage connectors, and supports drag-pan, wheel/button zoom, and click-to-profile.
+
+## Repo tree
+
+```
+backend/
+  app/{main,config,db,models,schemas,security,deps,graph,init_db}.py
+  app/routers/{auth,families,members,relationships,search,tree,backup}.py
+  scripts/{hash_password.py,seed_demo.py}
+  requirements.txt  Dockerfile  .env.example
+frontend/
+  app/(app)/{page,families,families/[id],members,members/[id],tree,
+             relationships,connections,search,settings,backup}/page.tsx
+  app/login/page.tsx  app/api/[...path]/route.ts  app/layout.tsx
+  components/{Shell,Modal,StarButton,FamilyForm,MemberForm,PathView,TreeCanvas}.tsx
+  lib/{api,i18n,prefs}.ts(x)  middleware.ts
+  package.json  Dockerfile  .env.example
+render.yaml  docker-compose.yml  .env.example  README.md
+```
+
+## API map
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| POST | `/api/auth/login` | owner sign-in, sets httpOnly cookie |
+| POST | `/api/auth/logout` | clears cookie |
+| GET | `/api/auth/me` | current owner |
+| GET/POST | `/api/families` | list (q, favorite) / create |
+| GET/PATCH/DELETE | `/api/families/{id}` | detail with members / update / delete |
+| POST | `/api/families/{id}/favorite` | toggle `is_favorite` |
+| POST/DELETE | `/api/families/{id}/members[/{member_id}]` | add member (`member_id` query or JSON body) / remove |
+| GET/POST | `/api/members` | list (q, family_id) / create |
+| GET/PATCH/DELETE | `/api/members/{id}` | detail with parents, children, spouses, families |
+| GET/POST/DELETE | `/api/relationships[/{id}]` | list (member_id) / create / delete |
+| GET | `/api/relationships/path?from=&to=` | shortest verified path |
+| GET | `/api/relationships/connections?family_a=&family_b=` | shortest cross-family path |
+| GET | `/api/search?q=&favorite=` | global search |
+| GET | `/api/stats` | dashboard counts, favorites, recent |
+| GET | `/api/tree/family/{id}` | generations + edges |
+| GET | `/api/backup/export?format=json\|csv` | full export |
+| POST | `/api/backup/import?mode=merge\|replace` | JSON restore with validation |
+| GET | `/api/health` | open health check |
+
+## Environment variables
+
+| Variable | Where | Value |
+| --- | --- | --- |
+| `DATABASE_URL` | backend | `postgresql://user:pass@host:5432/db` (Neon/Supabase/Railway string works; `postgres://` is normalized) |
+| `JWT_SECRET` | backend + frontend | same random string, 32+ chars |
+| `OWNER_USERNAME` | backend | login name |
+| `OWNER_PASSWORD_HASH` | backend | bcrypt hash, never plaintext |
+| `COOKIE_SECURE` | backend | `true` on HTTPS, `false` on localhost |
+| `CORS_ORIGINS` | backend | frontend URL, comma separated |
+| `BACKEND_URL` | frontend | `http://backend:8000` (docker) or the Render URL |
+| `JWT_EXPIRE_MINUTES` | backend | optional, default 10080 (7 days) |
+
+## Local run (no Docker)
+
+```bash
+# backend
+cd backend
+python -m venv .venv && .venv/bin/pip install -r requirements.txt
+cp .env.example .env            # fill in DATABASE_URL, JWT_SECRET, OWNER_PASSWORD_HASH
+.venv/bin/python scripts/hash_password.py 'your strong password'   # paste hash into .env
+.venv/bin/uvicorn app.main:app --reload --port 8000
+
+# frontend (second terminal)
+cd frontend
+npm install
+cp .env.example .env.local       # JWT_SECRET must match, BACKEND_URL=http://localhost:8000
+npm run dev                      # http://localhost:3000
+```
+
+Optional demo data: `cd backend && .venv/bin/python -m scripts.seed_demo`.
+
+## Docker / self-host
+
+```bash
+cp .env.example .env     # set JWT_SECRET, OWNER_PASSWORD_HASH, POSTGRES_PASSWORD
+docker compose up -d --build
+# frontend http://localhost:3000, API http://localhost:8000/api/health
+```
+
+## Deploy (Git push)
+
+### 1. GitHub
+
+```bash
+git init
+git branch -M main
+git add .
+git commit -m "Family tree manager: FastAPI + Next.js"
+gh repo create family-tree --private --source=. --remote=origin --push
+# or without gh:
+# git remote add origin git@github.com:<you>/family-tree.git
+# git push -u origin main
+```
+
+Never commit `.env` files; only `.env.example` is tracked.
+
+### 2. Database (Neon free tier)
+
+1. Create a project at neon.tech, copy the pooled connection string (`postgresql://...?sslmode=require`).
+2. Keep it secret; paste it only into the backend service env.
+
+### 3. Backend (Render free tier)
+
+1. Render → New → Blueprint → pick the repo (uses `render.yaml`), or New → Web Service → Docker, root `backend`.
+2. Set `DATABASE_URL` (Neon string), `OWNER_USERNAME`, `OWNER_PASSWORD_HASH`, `CORS_ORIGINS` = your Vercel URL.
+3. `JWT_SECRET` is generated by the blueprint; copy its value for the frontend.
+4. Deploy. Check `https://<service>.onrender.com/api/health`.
+
+### 4. Frontend (Vercel free tier)
+
+1. New Project → import repo → Root Directory `frontend`.
+2. Env: `BACKEND_URL=https://<service>.onrender.com`, `JWT_SECRET=<same as backend>`.
+3. Deploy, then set backend `CORS_ORIGINS` to the Vercel URL and redeploy the backend.
+4. Cookie stays on the Vercel domain via the `/api/*` proxy, so no cross-site cookie setup is needed.
+
+Free-tier note: Render free services sleep after idle. The first request can take ~40 s.
+
+### 5. Alternative: Cloudflare Pages
+
+Not supported for this design: the proxy and middleware need a Node server. Use Vercel, or self-host the frontend Docker image anywhere.
+
+## Post-deploy checklist
+
+- [ ] `GET /api/health` returns `{"status":"ok"}`.
+- [ ] `/` redirects to `/login` when signed out.
+- [ ] `/api/stats` returns 401 without a cookie.
+- [ ] Login with the owner password works; wrong password returns 401.
+- [ ] Logout clears the cookie and `/` redirects again.
+- [ ] Add a family, star it, reload: it stays starred and appears first.
+- [ ] Add two members, link parent-child and a flagged spouse; the member page shows the inter-caste badge.
+- [ ] `/tree` shows generations, zoom/pan work, spouse connector uses the chosen color.
+- [ ] `/relationships` finds the same path you entered; `/connections` bridges the two families.
+- [ ] `/search` finds a name, surname and village; favorites filter works.
+- [ ] `/settings` switches to Telugu and changes the highlight color.
+- [ ] `/backup` downloads JSON and CSV; import with `replace` restores the same counts.
+- [ ] Restart the backend: the owner account still logs in and data is intact.

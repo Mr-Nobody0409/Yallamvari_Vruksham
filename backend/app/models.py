@@ -1,0 +1,93 @@
+from datetime import datetime, timezone
+
+from sqlalchemy import (
+    Boolean,
+    DateTime,
+    ForeignKey,
+    Integer,
+    String,
+    UniqueConstraint,
+)
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from .db import Base
+
+
+def utcnow() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+class User(Base):
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    username: Mapped[str] = mapped_column(String(80), unique=True, index=True)
+    password_hash: Mapped[str] = mapped_column(String(255))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class Family(Base):
+    __tablename__ = "families"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(120), index=True)
+    surname: Mapped[str] = mapped_column(String(120), index=True, default="")
+    village: Mapped[str] = mapped_column(String(120), index=True, default="")
+    root_member_id: Mapped[int | None] = mapped_column(
+        ForeignKey("members.id", ondelete="SET NULL"), nullable=True
+    )
+    is_favorite: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    links: Mapped[list["FamilyMember"]] = relationship(
+        back_populates="family", cascade="all, delete-orphan"
+    )
+
+
+class Member(Base):
+    __tablename__ = "members"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(120), index=True)
+    surname: Mapped[str] = mapped_column(String(120), index=True, default="")
+    village: Mapped[str] = mapped_column(String(120), index=True, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    links: Mapped[list["FamilyMember"]] = relationship(
+        back_populates="member", cascade="all, delete-orphan"
+    )
+
+
+class FamilyMember(Base):
+    __tablename__ = "family_members"
+
+    family_id: Mapped[int] = mapped_column(
+        ForeignKey("families.id", ondelete="CASCADE"), primary_key=True
+    )
+    member_id: Mapped[int] = mapped_column(
+        ForeignKey("members.id", ondelete="CASCADE"), primary_key=True
+    )
+
+    family: Mapped[Family] = relationship(back_populates="links")
+    member: Mapped[Member] = relationship(back_populates="links")
+
+
+class Relationship(Base):
+    """parent_child: member_a is the parent, member_b is the child.
+    spouse: undirected edge, optional is_intercaste flag."""
+
+    __tablename__ = "relationships"
+    __table_args__ = (
+        UniqueConstraint("rel_type", "member_a_id", "member_b_id", name="uq_relationship"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    rel_type: Mapped[str] = mapped_column(String(20), index=True)
+    member_a_id: Mapped[int] = mapped_column(
+        ForeignKey("members.id", ondelete="CASCADE"), index=True
+    )
+    member_b_id: Mapped[int] = mapped_column(
+        ForeignKey("members.id", ondelete="CASCADE"), index=True
+    )
+    is_intercaste: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
