@@ -6,6 +6,14 @@ Next.js frontend + FastAPI backend + PostgreSQL.
 UI: dark heritage theme, gold accents, collapsible sidebar (all sections), top-bar
 command search (Ctrl/⌘ K), and a photo gallery for every family.
 
+## Live site
+
+**https://family-tree-web-zr0i.onrender.com**
+
+Hosted on Render (free plan): one Docker web service for Next.js, one for FastAPI,
+and one Render PostgreSQL database. The site is private; sign in with the owner
+account. Free services sleep after idle, so the first visit can take about 40 s.
+
 ## Architecture
 
 ```
