@@ -6,6 +6,7 @@ from sqlalchemy import (
     ForeignKey,
     Integer,
     String,
+    Text,
     UniqueConstraint,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -42,6 +43,21 @@ class Family(Base):
     links: Mapped[list["FamilyMember"]] = relationship(
         back_populates="family", cascade="all, delete-orphan"
     )
+
+
+class FamilyPhoto(Base):
+    """Family photo kept in our own database, served by our own API."""
+
+    __tablename__ = "family_photos"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    family_id: Mapped[int] = mapped_column(
+        ForeignKey("families.id", ondelete="CASCADE"), index=True
+    )
+    caption: Mapped[str] = mapped_column(String(160), default="")
+    mime: Mapped[str] = mapped_column(String(60))
+    data: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
 class Member(Base):

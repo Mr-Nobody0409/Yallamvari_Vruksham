@@ -6,6 +6,7 @@ import { api, errorText, type Family, type TreeData } from "@/lib/api";
 import { usePrefs } from "@/lib/prefs";
 import { TreeCanvas } from "@/components/TreeCanvas";
 import { StarButton } from "@/components/StarButton";
+import { IconTree } from "@/components/icons";
 
 export default function TreePage() {
   const { t, intercasteHex } = usePrefs();
@@ -53,8 +54,9 @@ export default function TreePage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">{t("tree.title")}</h1>
-          <p className="text-sm text-slate-500">{t("tree.back_links")}</p>
+          <p className="eyebrow">{t("nav.tree")}</p>
+          <h1 className="display mt-1 text-3xl text-[#f3ecdd]">{t("tree.title")}</h1>
+          <p className="mt-1 text-sm text-[#8b93a3]">{t("tree.back_links")}</p>
         </div>
         <div className="flex items-center gap-2">
           {tree && (
@@ -68,7 +70,9 @@ export default function TreePage() {
           >
             {families.map((f) => (
               <option key={f.id} value={f.id}>
-                {f.is_favorite ? "★ " : ""}{f.name}{f.surname ? ` · ${f.surname}` : ""}
+                {f.is_favorite ? "★ " : ""}
+                {f.name}
+                {f.surname ? ` · ${f.surname}` : ""}
               </option>
             ))}
           </select>
@@ -76,48 +80,64 @@ export default function TreePage() {
       </div>
 
       {favorites.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-[#8b93a3]">
           <span>★ {t("common.favorites")}:</span>
           {favorites.map((f) => (
-            <button key={f.id} type="button" className="chip hover:bg-amber-50"
-              onClick={() => setFamilyId(f.id)}>
+            <button
+              key={f.id}
+              type="button"
+              className={`chip hover:border-[#e7bb6b]/40 hover:text-[#e7bb6b] ${
+                familyId === f.id ? "border-[#e7bb6b]/50 text-[#e7bb6b]" : ""
+              }`}
+              onClick={() => setFamilyId(f.id)}
+            >
               {f.name}
             </button>
           ))}
         </div>
       )}
 
-      {error && <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
+      {error && <p className="field-error">{error}</p>}
 
       {families.length === 0 ? (
-        <div className="card text-sm text-slate-500">{t("tree.no_family")}</div>
+        <div className="panel py-10 text-center text-sm text-[#8b93a3]">
+          <IconTree size={28} className="mx-auto text-[#3f4552]" />
+          <p className="mt-3">{t("tree.no_family")}</p>
+        </div>
       ) : tree && tree.nodes.length === 0 ? (
-        <div className="card text-sm text-slate-500">{t("tree.empty")}</div>
+        <div className="panel text-sm text-[#8b93a3]">{t("tree.empty")}</div>
       ) : tree ? (
         <>
           <TreeCanvas data={tree} intercasteHex={intercasteHex} onPick={(id) => router.push(`/members/${id}`)} />
-          <div className="flex flex-wrap items-center gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs text-slate-600">
-            <span className="font-semibold text-slate-500">Legend</span>
-            <span className="flex items-center gap-1.5">
-              <svg width="28" height="10"><line x1="1" y1="5" x2="27" y2="5" stroke="#94a3b8" strokeWidth="2" /></svg>
+          <div className="panel flex flex-wrap items-center gap-5 !py-3.5 text-xs text-[#98a0ae]">
+            <span className="eyebrow">Legend</span>
+            <span className="flex items-center gap-2">
+              <svg width="30" height="10">
+                <line x1="1" y1="5" x2="29" y2="5" stroke="#8a93a6" strokeWidth="2" />
+              </svg>
               {t("tree.legend_parent")}
             </span>
-            <span className="flex items-center gap-1.5">
-              <svg width="28" height="10"><line x1="1" y1="5" x2="27" y2="5" stroke="#0ea5e9" strokeWidth="2" /></svg>
+            <span className="flex items-center gap-2">
+              <svg width="30" height="10">
+                <line x1="1" y1="5" x2="29" y2="5" stroke="#5eead4" strokeWidth="2" />
+              </svg>
               {t("tree.legend_spouse")}
             </span>
-            <span className="flex items-center gap-1.5">
-              <svg width="28" height="10">
-                <line x1="1" y1="5" x2="27" y2="5" stroke={intercasteHex} strokeWidth="3.5" strokeDasharray="8 5" />
+            <span className="flex items-center gap-2">
+              <svg width="30" height="10">
+                <line x1="1" y1="5" x2="29" y2="5" stroke={intercasteHex} strokeWidth="3.5" strokeDasharray="8 5" />
               </svg>
               {t("tree.legend_intercaste")}
             </span>
-            <span className="flex items-center gap-1.5"><span className="text-amber-500">★</span>{t("family.root")}</span>
+            <span className="flex items-center gap-2">
+              <span className="text-[#e7bb6b]">★</span>
+              {t("family.root")}
+            </span>
           </div>
-          <p className="text-xs text-slate-500">{t("tree.hint")}</p>
+          <p className="text-xs text-[#6f7787]">{t("tree.hint")}</p>
         </>
       ) : (
-        <p className="text-sm text-slate-500">{t("common.loading")}</p>
+        <p className="text-sm text-[#8b93a3]">{t("common.loading")}</p>
       )}
     </div>
   );

@@ -7,7 +7,7 @@ import { usePrefs } from "@/lib/prefs";
 
 export default function LoginPage() {
   const router = useRouter();
-  const { t } = usePrefs();
+  const { t, lang, setLang } = usePrefs();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -35,30 +35,122 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-100 p-4">
-      <div className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-7 shadow-sm">
-        <p className="text-xl font-bold text-indigo-700">{t("app.name")}</p>
-        <h1 className="mt-4 text-lg font-semibold">{t("login.title")}</h1>
-        <p className="mt-1 text-sm text-slate-500">{t("login.subtitle")}</p>
-        <form onSubmit={submit} className="mt-5 space-y-3">
-          <div>
-            <label className="label" htmlFor="username">{t("login.username")}</label>
-            <input id="username" className="input" autoComplete="username" required
-              placeholder={t("login.placeholder_user")}
-              value={username} onChange={(e) => setUsername(e.target.value)} />
+    <div className="grain relative flex min-h-screen flex-col lg:flex-row">
+      <div className="relative hidden flex-1 overflow-hidden border-r border-white/8 lg:block">
+        <div className="ring-tree absolute left-1/2 top-1/2 h-[620px] w-[620px] -translate-x-1/2 -translate-y-1/2 rounded-full opacity-70" />
+        <div className="absolute left-1/2 top-1/2 h-[380px] w-[380px] -translate-x-1/2 -translate-y-1/2 rounded-full border border-[#e7bb6b]/15" />
+        <div className="relative flex h-full flex-col justify-between p-12">
+          <div className="flex items-center gap-3">
+            <span className="relative grid h-12 w-12 place-items-center rounded-full border border-[#e7bb6b]/40 bg-[#e7bb6b]/10">
+              <span className="ring-tree absolute inset-0 rounded-full opacity-70" />
+              <span className="display relative text-base font-semibold text-[#e7bb6b]">YV</span>
+            </span>
+            <div>
+              <p className="display text-lg text-[#f0e6d2]">{t("app.name")}</p>
+              <p className="text-[11px] tracking-[0.18em] text-[#7f879a]">{t("app.tagline")}</p>
+            </div>
           </div>
-          <div>
-            <label className="label" htmlFor="password">{t("login.password")}</label>
-            <input id="password" type="password" className="input" autoComplete="current-password" required
-              placeholder={t("login.placeholder_pass")}
-              value={password} onChange={(e) => setPassword(e.target.value)} />
+
+          <div className="max-w-md">
+            <p className="eyebrow">Family archive</p>
+            <h1 className="display mt-3 text-4xl leading-tight text-[#f5eddc]">
+              Every name kept,
+              <br />
+              every branch remembered.
+            </h1>
+            <p className="mt-4 text-sm leading-relaxed text-[#98a0ae]">
+              A private place for your families, their stories and the links between them. Only you can
+              open this archive.
+            </p>
           </div>
-          {error && <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
-          <button type="submit" className="btn-primary w-full" disabled={busy}>
-            {busy ? t("common.loading") : t("login.signin")}
-          </button>
-        </form>
-        <p className="mt-5 text-center text-xs text-slate-400">Private · Owner access only</p>
+
+          <div className="flex items-center gap-6 text-[11px] uppercase tracking-[0.18em] text-[#6b7382]">
+            <span>Private</span>
+            <span className="h-px w-8 bg-white/10" />
+            <span>Single owner</span>
+            <span className="h-px w-8 bg-white/10" />
+            <span>Verified links</span>
+          </div>
+        </div>
+      </div>
+
+      <div className="relative flex flex-1 items-center justify-center p-5">
+        <div className="w-full max-w-[400px]">
+          <div className="mb-8 flex items-center justify-between lg:hidden">
+            <div className="flex items-center gap-2.5">
+              <span className="grid h-10 w-10 place-items-center rounded-full border border-[#e7bb6b]/40 bg-[#e7bb6b]/10">
+                <span className="display text-sm font-semibold text-[#e7bb6b]">YV</span>
+              </span>
+              <div>
+                <p className="display text-sm text-[#f0e6d2]">{t("app.name")}</p>
+                <p className="text-[10px] tracking-widest text-[#7f879a]">{t("app.tagline")}</p>
+              </div>
+            </div>
+            <div className="flex items-center rounded-lg border border-white/10 p-0.5 text-[11px]">
+              <button
+                type="button"
+                onClick={() => setLang("en")}
+                className={`rounded px-2 py-1 ${lang === "en" ? "bg-[#e7bb6b]/18 text-[#f0d9a8]" : "text-[#7f879a]"}`}
+              >
+                EN
+              </button>
+              <button
+                type="button"
+                onClick={() => setLang("te")}
+                className={`rounded px-2 py-1 ${lang === "te" ? "bg-[#e7bb6b]/18 text-[#f0d9a8]" : "text-[#7f879a]"}`}
+              >
+                తె
+              </button>
+            </div>
+          </div>
+
+          <div className="rise rounded-2xl border border-white/10 bg-[#0d1016]/80 p-7 shadow-2xl backdrop-blur-xl">
+            <p className="eyebrow">{t("login.title")}</p>
+            <h2 className="display mt-2 text-2xl text-[#f3ecdd]">{t("login.title")}</h2>
+            <p className="mt-1.5 text-xs leading-relaxed text-[#8b93a3]">{t("login.subtitle")}</p>
+
+            <form onSubmit={submit} className="mt-6 space-y-4">
+              <div>
+                <label className="label" htmlFor="username">
+                  {t("login.username")}
+                </label>
+                <input
+                  id="username"
+                  className="input"
+                  autoComplete="username"
+                  required
+                  placeholder={t("login.placeholder_user")}
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="label" htmlFor="password">
+                  {t("login.password")}
+                </label>
+                <input
+                  id="password"
+                  type="password"
+                  className="input"
+                  autoComplete="current-password"
+                  required
+                  placeholder={t("login.placeholder_pass")}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                />
+              </div>
+              {error && <p className="field-error">{error}</p>}
+              <button type="submit" className="btn-primary w-full" disabled={busy}>
+                {busy ? t("common.loading") : t("login.signin")}
+              </button>
+            </form>
+
+            <div className="mt-6 flex items-center justify-center gap-2 text-[10.5px] uppercase tracking-[0.18em] text-[#5f6674]">
+              <span className="h-1 w-1 rounded-full bg-[#e7bb6b]/60" />
+              Owner access only
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   );

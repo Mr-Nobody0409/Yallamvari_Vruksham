@@ -1,7 +1,10 @@
-# Family Roots — private family tree manager
+# Yallamvari Vruksham — private family tree manager
 
 Single-owner, private family tree site. No registration, no public pages.
 Next.js frontend + FastAPI backend + PostgreSQL.
+
+UI: dark heritage theme, gold accents, collapsible sidebar (all sections), top-bar
+command search (Ctrl/⌘ K), and a photo gallery for every family.
 
 ## Architecture
 
@@ -38,11 +41,15 @@ relationships(id, rel_type 'parent_child' | 'spouse',
               member_a_id → members.id, member_b_id → members.id,
               is_intercaste bool, created_at,
               UNIQUE(rel_type, member_a_id, member_b_id))
+
+family_photos(id, family_id → families.id, caption, mime, data TEXT,
+              created_at)                             -- base64 image in our own DB
 ```
 
 - `parent_child`: `member_a` is the parent, `member_b` is the child (directed).
 - `spouse`: undirected edge. `is_intercaste` colors the edge amber/purple and adds a badge.
 - Deleting a member or family cascades to links and relationships. Deleting a member clears `root_member_id`.
+- Photos live in the database as base64 (JPG/PNG/WebP/GIF, 6 MB max). No external storage service is needed, and photos are included in the JSON backup.
 
 Tables are created at startup by `backend/app/init_db.py` (`create_all`, idempotent), which also syncs the owner account from env.
 
@@ -66,14 +73,15 @@ Complexity: O(V + E) per query.
 ```
 backend/
   app/{main,config,db,models,schemas,security,deps,graph,init_db}.py
-  app/routers/{auth,families,members,relationships,search,tree,backup}.py
+  app/routers/{auth,families,members,photos,relationships,search,tree,backup}.py
   scripts/{hash_password.py,seed_demo.py}
   requirements.txt  Dockerfile  .env.example
 frontend/
   app/(app)/{page,families,families/[id],members,members/[id],tree,
              relationships,connections,search,settings,backup}/page.tsx
   app/login/page.tsx  app/api/[...path]/route.ts  app/layout.tsx
-  components/{Shell,Modal,StarButton,FamilyForm,MemberForm,PathView,TreeCanvas}.tsx
+  components/{Shell,GlobalSearch,Modal,StarButton,FamilyForm,MemberForm,
+              FamilyPhotos,PathView,TreeCanvas,icons}.tsx
   lib/{api,i18n,prefs}.ts(x)  middleware.ts
   package.json  Dockerfile  .env.example
 render.yaml  docker-compose.yml  .env.example  README.md
@@ -98,6 +106,9 @@ render.yaml  docker-compose.yml  .env.example  README.md
 | GET | `/api/search?q=&favorite=` | global search |
 | GET | `/api/stats` | dashboard counts, favorites, recent |
 | GET | `/api/tree/family/{id}` | generations + edges |
+| GET/POST | `/api/families/{id}/photos` | list / upload a family photo (multipart) |
+| GET | `/api/photos/{id}/image` | serve the stored image (auth required) |
+| PATCH/DELETE | `/api/photos/{id}` | rename caption / delete |
 | GET | `/api/backup/export?format=json\|csv` | full export |
 | POST | `/api/backup/import?mode=merge\|replace` | JSON restore with validation |
 | GET | `/api/health` | open health check |
@@ -147,14 +158,10 @@ docker compose up -d --build
 ### 1. GitHub
 
 ```bash
-git init
-git branch -M main
+git remote add origin https://github.com/Mr-Nobody0409/Yallamvari_Vruksham.git
 git add .
 git commit -m "Family tree manager: FastAPI + Next.js"
-gh repo create family-tree --private --source=. --remote=origin --push
-# or without gh:
-# git remote add origin git@github.com:<you>/family-tree.git
-# git push -u origin main
+git push -u origin main
 ```
 
 Never commit `.env` files; only `.env.example` is tracked.
@@ -197,5 +204,9 @@ Not supported for this design: the proxy and middleware need a Node server. Use 
 - [ ] `/relationships` finds the same path you entered; `/connections` bridges the two families.
 - [ ] `/search` finds a name, surname and village; favorites filter works.
 - [ ] `/settings` switches to Telugu and changes the highlight color.
-- [ ] `/backup` downloads JSON and CSV; import with `replace` restores the same counts.
+- [ ] `/families/{id}` uploads a photo, shows it in the gallery, opens it, and deletes it.
+- [ ] A photo URL returns 401 without the cookie.
+- [ ] The top search button (or Ctrl/⌘ K) finds a family and a member.
+- [ ] The sidebar collapses to icons, and the choice survives a reload.
+- [ ] `/backup` downloads JSON and CSV; import with `replace` restores the same counts (photos too).
 - [ ] Restart the backend: the owner account still logs in and data is intact.

@@ -2,28 +2,103 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { useCallback, useEffect, useState } from "react";
 import { usePrefs } from "@/lib/prefs";
 import { api } from "@/lib/api";
+import { GlobalSearch } from "./GlobalSearch";
+import {
+  IconArchive,
+  IconChevronLeft,
+  IconChevronRight,
+  IconClose,
+  IconFamily,
+  IconHome,
+  IconLink,
+  IconLogout,
+  IconMenu,
+  IconRoute,
+  IconSearch,
+  IconSettings,
+  IconTree,
+  IconUsers,
+} from "./icons";
 
-const NAV: { href: string; key: string; icon: string }[] = [
-  { href: "/", key: "nav.dashboard", icon: "▦" },
-  { href: "/families", key: "nav.families", icon: "⌂" },
-  { href: "/members", key: "nav.members", icon: "☺" },
-  { href: "/tree", key: "nav.tree", icon: "⩜" },
-  { href: "/relationships", key: "nav.relationships", icon: "⇄" },
-  { href: "/connections", key: "nav.connections", icon: "⇋" },
-  { href: "/search", key: "nav.search", icon: "⌕" },
-  { href: "/settings", key: "nav.settings", icon: "⚙" },
-  { href: "/backup", key: "nav.backup", icon: "⤓" },
+type NavItem = { href: string; key: string; label: string; icon: React.ReactNode; hint: string };
+
+const GROUPS: { title: string; keys: { href: string; key: string; icon: React.ReactNode; hint: string }[] }[] = [
+  {
+    title: "nav.group.overview",
+    keys: [{ href: "/", key: "nav.dashboard", icon: <IconHome />, hint: "Your family at a glance" }],
+  },
+  {
+    title: "nav.group.records",
+    keys: [
+      { href: "/families", key: "nav.families", icon: <IconFamily />, hint: "Families and photos" },
+      { href: "/members", key: "nav.members", icon: <IconUsers />, hint: "One record per person" },
+      { href: "/tree", key: "nav.tree", icon: <IconTree />, hint: "Generations and marriages" },
+    ],
+  },
+  {
+    title: "nav.group.explore",
+    keys: [
+      { href: "/relationships", key: "nav.relationships", icon: <IconRoute />, hint: "Verified shortest path" },
+      { href: "/connections", key: "nav.connections", icon: <IconLink />, hint: "Bridge two families" },
+      { href: "/search", key: "nav.search", icon: <IconSearch />, hint: "Find anyone" },
+    ],
+  },
+  {
+    title: "nav.group.manage",
+    keys: [
+      { href: "/settings", key: "nav.settings", icon: <IconSettings />, hint: "Language and colors" },
+      { href: "/backup", key: "nav.backup", icon: <IconArchive />, hint: "Export and restore" },
+    ],
+  },
 ];
+
+const SIDEBAR_KEY = "ft_sidebar_collapsed";
 
 export function Shell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const { t, lang, setLang } = usePrefs();
+  const [collapsed, setCollapsed] = useState(false);
+  const [drawer, setDrawer] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+
+  useEffect(() => {
+    setCollapsed(localStorage.getItem(SIDEBAR_KEY) === "1");
+  }, []);
+
+  useEffect(() => {
+    setDrawer(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setSearchOpen(true);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const toggleCollapsed = useCallback(() => {
+    setCollapsed((c) => {
+      localStorage.setItem(SIDEBAR_KEY, c ? "0" : "1");
+      return !c;
+    });
+  }, []);
 
   const isActive = (href: string) =>
     href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(href + "/");
+
+  const current = [...GROUPS.flatMap((g) => g.keys)]
+    .filter((k) => isActive(k.href))
+    .sort((a, b) => b.href.length - a.href.length)[0];
+
+  const sectionLabel = current ? t(current.key) : t("app.name");
 
   async function logout() {
     try {
@@ -34,76 +109,239 @@ export function Shell({ children }: { children: React.ReactNode }) {
     }
   }
 
-  return (
-    <div className="min-h-screen md:flex">
-      <aside className="hidden w-64 shrink-0 border-r border-slate-200 bg-white md:block">
-        <div className="sticky top-0 flex h-screen flex-col p-4">
-          <div className="px-2 pb-5">
-            <p className="text-lg font-bold tracking-tight text-indigo-700">{t("app.name")}</p>
-            <p className="text-xs text-slate-500">{t("app.tagline")}</p>
+  const navLink = (item: NavItem, compact: boolean) => (
+    <Link
+      key={item.href}
+      href={item.href}
+      title={compact ? t(item.key) : undefined}
+      className={`group relative flex items-center gap-3 rounded-xl py-2.5 text-sm transition ${
+        compact ? "justify-center px-2" : "px-3"
+      } ${
+        isActive(item.href)
+          ? "bg-gradient-to-r from-[#e7bb6b]/16 to-[#e7bb6b]/4 text-[#f4e4c2]"
+          : "text-[#a1a8b5] hover:bg-white/5 hover:text-[#eae6dc]"
+      }`}
+    >
+      <span
+        className={`absolute left-0 top-1/2 h-5 w-[2px] -translate-y-1/2 rounded-full transition-all ${
+          isActive(item.href) ? "bg-[#e7bb6b] opacity-100" : "opacity-0"
+        }`}
+      />
+      <span
+        className={`transition ${
+          isActive(item.href) ? "text-[#e7bb6b]" : "text-[#7f879a] group-hover:text-[#cfae72]"
+        }`}
+      >
+        {item.icon}
+      </span>
+      {!compact && (
+        <span className="min-w-0 flex-1">
+          <span className="block truncate font-medium">{t(item.key)}</span>
+          <span className="block truncate text-[10.5px] text-[#6b7382] group-hover:text-[#7f879a]">
+            {item.hint}
+          </span>
+        </span>
+      )}
+    </Link>
+  );
+
+  const sidebarBody = (compact: boolean) => (
+    <div className="flex h-full flex-col">
+      <div className={`flex items-center gap-3 ${compact ? "justify-center px-1 py-1" : "px-1 py-1"}`}>
+        <Link
+          href="/"
+          className="relative grid h-11 w-11 shrink-0 place-items-center rounded-full border border-[#e7bb6b]/40 bg-[#e7bb6b]/10"
+          aria-label={t("app.name")}
+        >
+          <span className="ring-tree absolute inset-0 rounded-full opacity-60" />
+          <span className="display relative text-[15px] font-semibold text-[#e7bb6b]">YV</span>
+        </Link>
+        {!compact && (
+          <div className="min-w-0">
+            <p className="display truncate text-[15px] leading-tight text-[#f0e6d2]">{t("app.name")}</p>
+            <p className="truncate text-[10.5px] tracking-wide text-[#7f879a]">{t("app.tagline")}</p>
           </div>
-          <nav className="flex-1 space-y-1 overflow-y-auto">
-            {NAV.map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium ${
-                  isActive(item.href)
-                    ? "bg-indigo-50 text-indigo-700"
-                    : "text-slate-600 hover:bg-slate-100"
-                }`}
-              >
-                <span className="w-4 text-center opacity-70">{item.icon}</span>
-                {t(item.key)}
-              </Link>
-            ))}
-          </nav>
-          <div className="mt-3 flex items-center justify-between border-t border-slate-200 pt-3">
-            <div className="flex gap-1 text-xs">
-              <button
-                type="button"
-                onClick={() => setLang("en")}
-                className={`rounded px-2 py-1 ${lang === "en" ? "bg-slate-900 text-white" : "text-slate-500"}`}
-              >
-                EN
-              </button>
-              <button
-                type="button"
-                onClick={() => setLang("te")}
-                className={`rounded px-2 py-1 ${lang === "te" ? "bg-slate-900 text-white" : "text-slate-500"}`}
-              >
-                తె
-              </button>
-            </div>
-            <button type="button" className="btn-ghost text-xs" onClick={logout}>
-              {t("nav.logout")}
-            </button>
+        )}
+      </div>
+
+      <div className="relative mt-6 flex-1 overflow-y-auto overflow-x-hidden pr-0.5">
+        <span
+          className={`sidebar-trunk pointer-events-none absolute bottom-2 top-2 w-px ${
+            compact ? "left-1/2 -translate-x-1/2" : "left-[21px]"
+          }`}
+        />
+        {GROUPS.map((group) => (
+          <div key={group.title} className="mb-4">
+            {!compact ? (
+              <p className="mb-2 px-3 text-[9.5px] font-semibold uppercase tracking-[0.22em] text-[#5d6472]">
+                {t(group.title)}
+              </p>
+            ) : (
+              <div className="mx-auto mb-2 h-px w-6 bg-white/10" />
+            )}
+            <nav className="space-y-1">
+              {group.keys.map((item) =>
+                navLink(
+                  { ...item, label: t(item.key) },
+                  compact
+                )
+              )}
+            </nav>
           </div>
+        ))}
+      </div>
+
+      <div className="mt-3 space-y-2 border-t border-white/8 pt-3">
+        <div className={`flex items-center gap-1.5 ${compact ? "justify-center" : ""}`}>
+          <button
+            type="button"
+            onClick={() => setLang("en")}
+            className={`rounded-lg px-2 py-1 text-[11px] font-semibold transition ${
+              lang === "en" ? "bg-[#e7bb6b]/18 text-[#f0d9a8]" : "text-[#7f879a] hover:text-[#eae6dc]"
+            }`}
+          >
+            EN
+          </button>
+          <button
+            type="button"
+            onClick={() => setLang("te")}
+            className={`rounded-lg px-2 py-1 text-[11px] font-semibold transition ${
+              lang === "te" ? "bg-[#e7bb6b]/18 text-[#f0d9a8]" : "text-[#7f879a] hover:text-[#eae6dc]"
+            }`}
+          >
+            తె
+          </button>
+          {!compact && (
+            <span className="ml-auto flex items-center gap-1.5 text-[10px] text-[#6b7382]">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400/80" />
+              {t("settings.account")}
+            </span>
+          )}
         </div>
+        <button
+          type="button"
+          onClick={logout}
+          className={`flex w-full items-center gap-3 rounded-xl px-3 py-2 text-xs text-[#8b93a3] transition hover:bg-rose-500/10 hover:text-rose-300 ${
+            compact ? "justify-center" : ""
+          }`}
+          title={t("nav.logout")}
+        >
+          <IconLogout size={16} />
+          {!compact && t("nav.logout")}
+        </button>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="grain min-h-screen">
+      {/* desktop sidebar */}
+      <aside
+        className={`fixed inset-y-0 left-0 z-40 hidden border-r border-white/8 bg-[#090b10]/85 backdrop-blur-xl transition-[width] duration-300 md:block ${
+          collapsed ? "w-[84px]" : "w-[268px]"
+        }`}
+      >
+        <div className="h-full p-3.5">{sidebarBody(collapsed)}</div>
+        <button
+          type="button"
+          onClick={toggleCollapsed}
+          className="absolute -right-3 top-24 grid h-6 w-6 place-items-center rounded-full border border-white/12 bg-[#12151d] text-[#a1a8b5] shadow-lg transition hover:border-[#e7bb6b]/50 hover:text-[#e7bb6b]"
+          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+        >
+          {collapsed ? <IconChevronRight size={14} /> : <IconChevronLeft size={14} />}
+        </button>
       </aside>
 
-      <div className="min-w-0 flex-1">
-        <header className="flex items-center justify-between border-b border-slate-200 bg-white px-4 py-3 md:hidden">
-          <span className="font-bold text-indigo-700">{t("app.name")}</span>
-          <button type="button" className="btn-ghost text-xs" onClick={logout}>
-            {t("nav.logout")}
-          </button>
-        </header>
-        <nav className="flex gap-1 overflow-x-auto border-b border-slate-200 bg-white px-2 py-2 md:hidden">
-          {NAV.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-medium ${
-                isActive(item.href) ? "bg-indigo-50 text-indigo-700" : "text-slate-600"
-              }`}
+      {/* mobile drawer */}
+      {drawer && (
+        <div className="fixed inset-0 z-50 md:hidden">
+          <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={() => setDrawer(false)} />
+          <aside className="pop absolute inset-y-0 left-0 w-[280px] border-r border-white/10 bg-[#0a0c12] p-3.5">
+            <button
+              type="button"
+              onClick={() => setDrawer(false)}
+              className="btn-ghost absolute right-2 top-2 px-1.5"
+              aria-label="Close menu"
             >
-              {t(item.key)}
-            </Link>
-          ))}
-        </nav>
-        <main className="mx-auto max-w-6xl p-4 md:p-8">{children}</main>
+              <IconClose size={16} />
+            </button>
+            {sidebarBody(false)}
+          </aside>
+        </div>
+      )}
+
+      <div className={`transition-[padding] duration-300 ${collapsed ? "md:pl-[84px]" : "md:pl-[268px]"}`}>
+        <header className="sticky top-0 z-30 border-b border-white/8 bg-[#07080c]/80 backdrop-blur-xl">
+          <div className="flex h-16 items-center gap-3 px-4 md:px-8">
+            <button
+              type="button"
+              className="btn-ghost px-1.5 md:hidden"
+              onClick={() => setDrawer(true)}
+              aria-label="Open menu"
+            >
+              <IconMenu />
+            </button>
+            <div className="hidden min-w-0 items-center gap-2 text-[13px] text-[#7f879a] sm:flex">
+              <Link href="/" className="hover:text-[#e7bb6b]">
+                {t("app.name")}
+              </Link>
+              <span className="text-[#4d5361]">/</span>
+              <span className="display truncate text-[15px] text-[#e9e3d6]">{sectionLabel}</span>
+            </div>
+
+            <div className="ml-auto flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setSearchOpen(true)}
+                className="group flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-2.5 py-2 text-[#9aa1af] transition hover:border-[#e7bb6b]/40 hover:text-[#e7bb6b] sm:pr-2.5"
+                aria-label={t("nav.search")}
+                title={`${t("nav.search")} (Ctrl K)`}
+              >
+                <IconSearch size={17} />
+                <span className="hidden text-xs sm:inline">{t("common.search")}</span>
+                <kbd className="hidden rounded border border-white/10 bg-black/30 px-1.5 py-0.5 text-[9.5px] text-[#7f879a] sm:inline">
+                  ⌘K
+                </kbd>
+              </button>
+
+              <div className="hidden items-center rounded-xl border border-white/10 bg-white/[0.03] p-0.5 sm:flex">
+                <button
+                  type="button"
+                  onClick={() => setLang("en")}
+                  className={`rounded-lg px-2 py-1 text-[11px] font-semibold transition ${
+                    lang === "en" ? "bg-[#e7bb6b]/18 text-[#f0d9a8]" : "text-[#7f879a] hover:text-[#eae6dc]"
+                  }`}
+                >
+                  EN
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLang("te")}
+                  className={`rounded-lg px-2 py-1 text-[11px] font-semibold transition ${
+                    lang === "te" ? "bg-[#e7bb6b]/18 text-[#f0d9a8]" : "text-[#7f879a] hover:text-[#eae6dc]"
+                  }`}
+                >
+                  తె
+                </button>
+              </div>
+
+              <button
+                type="button"
+                onClick={logout}
+                className="grid h-9 w-9 place-items-center rounded-full border border-[#e7bb6b]/30 bg-[#e7bb6b]/10 text-[11px] font-semibold text-[#e7bb6b] transition hover:bg-[#e7bb6b]/20"
+                title={t("nav.logout")}
+                aria-label={t("nav.logout")}
+              >
+                O
+              </button>
+            </div>
+          </div>
+        </header>
+
+        <main className="relative mx-auto max-w-6xl px-4 py-6 md:px-8 md:py-9">{children}</main>
       </div>
+
+      <GlobalSearch open={searchOpen} onClose={() => setSearchOpen(false)} />
     </div>
   );
 }

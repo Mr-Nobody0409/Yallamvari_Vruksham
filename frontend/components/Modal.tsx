@@ -1,5 +1,7 @@
 "use client";
 
+import { IconClose } from "./icons";
+
 export function Modal({
   title,
   onClose,
@@ -10,12 +12,22 @@ export function Modal({
   children: React.ReactNode;
 }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/40 p-4 py-16">
-      <div className="w-full max-w-lg rounded-xl bg-white shadow-xl">
-        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3">
-          <h2 className="text-base font-semibold">{title}</h2>
-          <button type="button" className="btn-ghost px-2" onClick={onClose} aria-label="Close">
-            ✕
+    <div
+      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/70 p-4 py-16 backdrop-blur-sm"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div className="pop w-full max-w-lg overflow-hidden rounded-2xl border border-white/10 bg-[#0e1118] shadow-2xl">
+        <div className="flex items-center justify-between border-b border-white/8 px-5 py-3.5">
+          <h2 className="display text-lg text-[#f0e6d2]">{title}</h2>
+          <button
+            type="button"
+            className="grid h-8 w-8 place-items-center rounded-lg text-[#8b93a3] transition hover:bg-white/5 hover:text-[#eae6dc]"
+            onClick={onClose}
+            aria-label="Close"
+          >
+            <IconClose size={16} />
           </button>
         </div>
         <div className="p-5">{children}</div>

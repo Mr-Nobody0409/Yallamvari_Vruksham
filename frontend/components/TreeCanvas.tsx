@@ -67,18 +67,19 @@ export function TreeCanvas({
     setView((v) => ({ ...v, scale: Math.min(2.5, Math.max(0.3, v.scale * factor)) }));
 
   return (
-    <div className="relative overflow-hidden rounded-xl border border-slate-200 bg-white">
-      <div className="absolute right-3 top-3 z-10 flex gap-1">
-        <button type="button" className="btn-outline bg-white px-2.5" onClick={() => zoom(1.2)} aria-label="Zoom in">
+    <div className="relative overflow-hidden rounded-2xl border border-white/10 bg-[#0b0e14]/80 shadow-2xl">
+      <div className="absolute right-3 top-3 z-10 flex gap-1 rounded-xl border border-white/10 bg-[#0b0e14]/90 p-1 backdrop-blur">
+        <button type="button" className="btn-ghost px-2.5 text-[#a1a8b5]" onClick={() => zoom(1.2)} aria-label="Zoom in">
           +
         </button>
-        <button type="button" className="btn-outline bg-white px-2.5" onClick={() => zoom(0.8)} aria-label="Zoom out">
+        <button type="button" className="btn-ghost px-2.5 text-[#a1a8b5]" onClick={() => zoom(0.8)} aria-label="Zoom out">
           −
         </button>
         <button
           type="button"
-          className="btn-outline bg-white text-xs"
+          className="btn-ghost px-2 text-xs text-[#a1a8b5]"
           onClick={() => setView({ tx: 0, ty: 0, scale: 1 })}
+          aria-label="Reset view"
         >
           ⟳
         </button>
@@ -88,7 +89,7 @@ export function TreeCanvas({
         className="cursor-grab touch-none select-none active:cursor-grabbing"
         style={{
           backgroundImage:
-            "radial-gradient(circle, #e2e8f0 1px, transparent 1px)",
+            "radial-gradient(circle, rgba(255,255,255,0.10) 1px, transparent 1px)",
           backgroundSize: "22px 22px",
         }}
         onPointerDown={(e) => {
@@ -139,8 +140,8 @@ export function TreeCanvas({
                     key={`pc-${idx}`}
                     d={`M ${x1} ${y1} C ${x1} ${y1 + 46}, ${x2} ${y2 - 46}, ${x2} ${y2}`}
                     fill="none"
-                    stroke="#94a3b8"
-                    strokeWidth={2}
+                    stroke="#6f7a8d"
+                    strokeWidth={1.8}
                   />
                 );
               }
@@ -150,7 +151,7 @@ export function TreeCanvas({
               const y1 = left.y + NODE_H / 2;
               const x2 = right.x;
               const y2 = right.y + NODE_H / 2;
-              const color = edge.is_intercaste ? intercasteHex : "#0ea5e9";
+              const color = edge.is_intercaste ? intercasteHex : "#5eead4";
               const midX = (x1 + x2) / 2;
               return (
                 <g key={`sp-${idx}`}>
@@ -183,21 +184,22 @@ export function TreeCanvas({
                   <rect
                     width={NODE_W}
                     height={NODE_H}
-                    rx={10}
-                    fill="white"
-                    stroke={isRoot ? "#4f46e5" : "#cbd5e1"}
-                    strokeWidth={isRoot ? 2.5 : 1.5}
+                    rx={12}
+                    fill={isRoot ? "#1d1a12" : "#12161f"}
+                    stroke={isRoot ? "#e7bb6b" : "rgba(255,255,255,0.16)"}
+                    strokeWidth={isRoot ? 2 : 1.2}
                   />
-                  <text x={12} y={25} fontSize={13} fontWeight={600} fill="#0f172a">
-                    {node.name.length > 18 ? node.name.slice(0, 17) + "…" : node.name}
+                  <rect x={12} y={12} width={2} height={NODE_H - 24} rx={1} fill={isRoot ? "#e7bb6b" : "rgba(231,187,107,0.35)"} />
+                  <text x={22} y={27} fontSize={13} fontWeight={600} fill="#efe7d6">
+                    {node.name.length > 16 ? node.name.slice(0, 15) + "…" : node.name}
                   </text>
-                  <text x={12} y={43} fontSize={11} fill="#64748b">
-                    {[node.surname, node.village].filter(Boolean).join(" · ").slice(0, 24) || "—"}
+                  <text x={22} y={44} fontSize={10.5} fill="#98a0ae">
+                    {[node.surname, node.village].filter(Boolean).join(" · ").slice(0, 22) || "—"}
                   </text>
-                  <text x={12} y={57} fontSize={9} fill="#94a3b8">
-                    G{node.generation + 1}
+                  <text x={22} y={57} fontSize={8.5} fill="#6f7787" letterSpacing={1}>
+                    GEN {node.generation + 1}
                   </text>
-                  {isRoot && <text x={NODE_W - 20} y={22} fontSize={14} fill="#f59e0b">★</text>}
+                  {isRoot && <text x={NODE_W - 22} y={24} fontSize={13} fill="#e7bb6b">★</text>}
                 </g>
               );
             })}

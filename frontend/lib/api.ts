@@ -16,6 +16,18 @@ export type MemberDetail = MemberBrief & {
   children: MemberBrief[];
   spouses: MemberBrief[];
 };
+export type FamilyPhoto = {
+  id: number;
+  family_id: number;
+  caption: string;
+  mime: string;
+  created_at: string;
+};
+
+export function photoSrc(id: number): string {
+  return `/api/photos/${id}/image`;
+}
+
 export type Relationship = {
   id: number;
   rel_type: "parent_child" | "spouse";

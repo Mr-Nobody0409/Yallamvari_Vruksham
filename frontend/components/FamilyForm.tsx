@@ -72,9 +72,9 @@ export function FamilyForm({
             <option key={m.id} value={m.id}>{fullName(m)}</option>
           ))}
         </select>
-        <p className="mt-1 text-xs text-slate-500">{t("families.root_hint")}</p>
+        <p className="mt-1 text-xs text-[#7f879a]">{t("families.root_hint")}</p>
       </div>
-      {error && <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
+      {error && <p className="field-error">{error}</p>}
       <div className="flex justify-end gap-2 pt-1">
         <button type="button" className="btn-outline" onClick={onClose}>{t("common.cancel")}</button>
         <button type="submit" className="btn-primary" disabled={busy || !name.trim()}>

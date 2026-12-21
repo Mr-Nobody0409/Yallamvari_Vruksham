@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from ..db import get_session
 from ..deps import current_user
-from ..models import Family, FamilyMember, Member, Relationship
+from ..models import Family, FamilyMember, FamilyPhoto, Member, Relationship
 from ..schemas import ImportResult
 
 router = APIRouter(prefix="/api/backup", tags=["backup"], dependencies=[Depends(current_user)])
@@ -20,6 +20,7 @@ def _dump(db: Session) -> dict:
     members = list(db.scalars(select(Member).order_by(Member.id)))
     links = list(db.scalars(select(FamilyMember)))
     rels = list(db.scalars(select(Relationship).order_by(Relationship.id)))
+    photos = list(db.scalars(select(FamilyPhoto).order_by(FamilyPhoto.id)))
     return {
         "version": 1,
         "families": [
@@ -39,6 +40,16 @@ def _dump(db: Session) -> dict:
         ],
         "family_members": [
             {"family_id": l.family_id, "member_id": l.member_id} for l in links
+        ],
+        "photos": [
+            {
+                "id": p.id,
+                "family_id": p.family_id,
+                "caption": p.caption,
+                "mime": p.mime,
+                "data": p.data,
+            }
+            for p in photos
         ],
         "relationships": [
             {
@@ -104,7 +115,7 @@ async def import_backup(
         raise HTTPException(400, "Backup must contain a 'members' list")
 
     if mode == "replace":
-        for model in (Relationship, FamilyMember, Family):
+        for model in (Relationship, FamilyPhoto, FamilyMember, Family):
             db.query(model).delete()
         db.query(Member).delete()
         db.commit()
@@ -185,6 +196,23 @@ async def import_backup(
                 fam.root_member_id = mid
                 if not db.get(FamilyMember, (fid, mid)):
                     db.add(FamilyMember(family_id=fid, member_id=mid))
+
+    for row in data.get("photos", []):
+        if not isinstance(row, dict) or not str(row.get("data", "")).strip():
+            skipped += 1
+            continue
+        fid = family_map.get(int(row.get("family_id", -1)))
+        if not fid:
+            skipped += 1
+            continue
+        db.add(
+            FamilyPhoto(
+                family_id=fid,
+                caption=str(row.get("caption", ""))[:160],
+                mime=str(row.get("mime", "image/jpeg"))[:60],
+                data=str(row["data"]),
+            )
+        )
 
     db.commit()
     return ImportResult(

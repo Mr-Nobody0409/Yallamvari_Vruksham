@@ -51,6 +51,19 @@ class FamilyDetail(FamilyOut):
     member_count: int = 0
 
 
+class PhotoOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    family_id: int
+    caption: str
+    mime: str
+    created_at: datetime
+
+
+class PhotoCaptionIn(BaseModel):
+    caption: str = Field(default="", max_length=160)
+
+
 class MemberDetail(MemberBrief):
     created_at: datetime
     families: list[FamilyOut] = []

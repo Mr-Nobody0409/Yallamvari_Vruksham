@@ -3,7 +3,7 @@ import "./globals.css";
 import { PrefsProvider } from "@/lib/prefs";
 
 export const metadata: Metadata = {
-  title: "Family Roots",
+  title: "Yallamvari Vruksham",
   description: "Private family tree manager",
 };
 

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { api, errorText, fullName, type MemberBrief, type PathResult } from "@/lib/api";
 import { usePrefs } from "@/lib/prefs";
 import { PathView } from "@/components/PathView";
+import { IconRoute } from "@/components/icons";
 
 export default function RelationshipsPage() {
   const { t } = usePrefs();
@@ -46,33 +47,45 @@ export default function RelationshipsPage() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">{t("rel.title")}</h1>
-        <p className="text-sm text-slate-500">{t("rel.subtitle")}</p>
+        <p className="eyebrow">{t("nav.relationships")}</p>
+        <h1 className="display mt-1 text-3xl text-[#f3ecdd]">{t("rel.title")}</h1>
+        <p className="mt-1 text-sm text-[#8b93a3]">{t("rel.subtitle")}</p>
       </div>
 
-      <form onSubmit={find} className="card grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+      <form onSubmit={find} className="panel grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
         <div>
-          <label className="label" htmlFor="from">{t("rel.from")}</label>
+          <label className="label" htmlFor="from">
+            {t("rel.from")}
+          </label>
           <select id="from" className="input" value={from} onChange={(e) => setFrom(e.target.value)}>
             <option value="">{t("family.pick_member")}</option>
             {members.map((m) => (
-              <option key={m.id} value={m.id}>{fullName(m)} {m.village && `· ${m.village}`}</option>
+              <option key={m.id} value={m.id}>
+                {fullName(m)} {m.village && `· ${m.village}`}
+              </option>
             ))}
           </select>
         </div>
         <div>
-          <label className="label" htmlFor="to">{t("rel.to")}</label>
+          <label className="label" htmlFor="to">
+            {t("rel.to")}
+          </label>
           <select id="to" className="input" value={to} onChange={(e) => setTo(e.target.value)}>
             <option value="">{t("family.pick_member")}</option>
             {members.map((m) => (
-              <option key={m.id} value={m.id}>{fullName(m)} {m.village && `· ${m.village}`}</option>
+              <option key={m.id} value={m.id}>
+                {fullName(m)} {m.village && `· ${m.village}`}
+              </option>
             ))}
           </select>
         </div>
-        <button type="submit" className="btn-primary" disabled={busy}>{t("rel.find")}</button>
+        <button type="submit" className="btn-primary" disabled={busy}>
+          <IconRoute size={15} />
+          {t("rel.find")}
+        </button>
       </form>
 
-      {error && <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
+      {error && <p className="field-error">{error}</p>}
       {result && <PathView result={result} />}
     </div>
   );
