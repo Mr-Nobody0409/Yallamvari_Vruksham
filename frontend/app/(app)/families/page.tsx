@@ -142,7 +142,7 @@ export default function FamiliesPage() {
                     </h2>
                   </Link>
                   <p className="mt-0.5 truncate text-xs text-[#8b93a3]">
-                    {[f.surname, f.village].filter(Boolean).join(" · ") || "—"}
+                    {f.surname || "—"}
                   </p>
                 </div>
                 <StarButton active={f.is_favorite} onClick={() => toggleFavorite(f)} label={t("common.favorite")} />

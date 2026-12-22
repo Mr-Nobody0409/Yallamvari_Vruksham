@@ -28,8 +28,12 @@ class MemberBrief(BaseModel):
     dob: date | None = None
     dod: date | None = None
     married_from: str = ""
+    married_to: str = ""
+    birth_order: int = 0
     relation_unknown: bool = False
     is_adopted: bool = False
+    generation: int = 0
+    sibling_count: int = 0
 
 
 class MemberIn(BaseModel):
@@ -41,6 +45,8 @@ class MemberIn(BaseModel):
     dob: date | None = None
     dod: date | None = None
     married_from: str = Field(default="", max_length=120)
+    married_to: str = Field(default="", max_length=120)
+    birth_order: int = 0
     relation_unknown: bool = False
     is_adopted: bool = False
 
@@ -176,6 +182,8 @@ class TreeNode(BaseModel):
     dob: date | None = None
     dod: date | None = None
     married_from: str = ""
+    married_to: str = ""
+    birth_order: int = 0
     relation_unknown: bool = False
     is_adopted: bool = False
 
@@ -184,6 +192,7 @@ class TreeOut(BaseModel):
     family: FamilyOut
     nodes: list[TreeNode]
     edges: list[TreeEdge]
+    head_ids: list[int] = []
 
 
 class ImportResult(BaseModel):

@@ -55,6 +55,8 @@ def _dump(db: Session) -> dict:
                 "dob": m.dob.isoformat() if m.dob else None,
                 "dod": m.dod.isoformat() if m.dod else None,
                 "married_from": m.married_from,
+                "married_to": m.married_to,
+                "birth_order": m.birth_order,
                 "relation_unknown": m.relation_unknown,
                 "is_adopted": m.is_adopted,
             }
@@ -177,6 +179,8 @@ async def import_backup(
             dob=_date(row.get("dob")),
             dod=_date(row.get("dod")),
             married_from=str(row.get("married_from", ""))[:120],
+            married_to=str(row.get("married_to", ""))[:120],
+            birth_order=int(row.get("birth_order") or 0),
             relation_unknown=bool(row.get("relation_unknown", False)),
             is_adopted=bool(row.get("is_adopted", False)),
         )

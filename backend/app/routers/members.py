@@ -19,14 +19,71 @@ def _get(db: Session, member_id: int) -> Member:
     return member
 
 
-def _brief(m: Member) -> MemberBrief:
-    return MemberBrief.model_validate(m)
+def _brief(m: Member, generation: int = 0, sibling_count: int = 0) -> MemberBrief:
+    out = MemberBrief.model_validate(m)
+    out.generation = generation
+    out.sibling_count = sibling_count
+    return out
+
+
+def _family_data(db: Session) -> tuple[dict[int, int], dict[int, int]]:
+    """Return generation and sibling count for every member."""
+    rels = list(db.scalars(select(Relationship)))
+    parents: dict[int, list[int]] = {}
+    for rel in rels:
+        if rel.rel_type == "parent_child":
+            parents.setdefault(rel.member_b_id, []).append(rel.member_a_id)
+
+    generation: dict[int, int] = {}
+
+    def resolve(mid: int, stack: set[int]) -> int:
+        if mid in generation:
+            return generation[mid]
+        if mid in stack:
+            return 0
+        stack.add(mid)
+        ps = parents.get(mid, [])
+        gen = 0 if not ps else max(resolve(p, stack) for p in ps) + 1
+        stack.discard(mid)
+        generation[mid] = gen
+        return gen
+
+    for mid in {m.id for m in db.scalars(select(Member))}:
+        resolve(mid, set())
+    for _ in range(4):
+        changed = False
+        for rel in rels:
+            if rel.rel_type != "spouse":
+                continue
+            ga = generation.get(rel.member_a_id, 0)
+            gb = generation.get(rel.member_b_id, 0)
+            if ga != gb:
+                generation[rel.member_a_id] = generation[rel.member_b_id] = max(ga, gb)
+                changed = True
+        if not changed:
+            break
+
+    sibling_count: dict[int, int] = {}
+    for child, ps in parents.items():
+        siblings: set[int] = set()
+        for parent in ps:
+            siblings.update(
+                rel.member_b_id
+                for rel in rels
+                if rel.rel_type == "parent_child" and rel.member_a_id == parent
+            )
+        siblings.discard(child)
+        sibling_count[child] = len(siblings)
+    return generation, sibling_count
 
 
 @router.get("", response_model=list[MemberBrief])
 def list_members(
     q: str | None = None,
     family_id: int | None = None,
+    gender: str | None = None,
+    generation: int | None = None,
+    siblings_only: bool = False,
     limit: int = 500,
     db: Session = Depends(get_session),
 ):
@@ -40,7 +97,18 @@ def list_members(
         stmt = stmt.where(
             or_(Member.name.ilike(like), Member.surname.ilike(like), Member.village.ilike(like))
         )
-    return list(db.scalars(stmt))
+    if gender:
+        stmt = stmt.where(Member.gender == gender)
+    gens, sibling_count = _family_data(db)
+    out = [
+        _brief(m, gens.get(m.id, 0), sibling_count.get(m.id, 0))
+        for m in db.scalars(stmt)
+    ]
+    if generation is not None:
+        out = [m for m in out if m.generation == generation]
+    if siblings_only:
+        out = [m for m in out if m.sibling_count > 0]
+    return out
 
 
 @router.post("", response_model=MemberDetail, status_code=201)
@@ -55,7 +123,10 @@ def create_member(payload: MemberIn, db: Session = Depends(get_session)):
 @router.get("/{member_id}", response_model=MemberDetail)
 def get_member(member_id: int, db: Session = Depends(get_session)):
     member = _get(db, member_id)
+    gens, sibling_count = _family_data(db)
     out = MemberDetail.model_validate(member)
+    out.generation = gens.get(member_id, 0)
+    out.sibling_count = sibling_count.get(member_id, 0)
     out.families = [
         FamilyOut.model_validate(f)
         for f in db.scalars(
@@ -65,7 +136,7 @@ def get_member(member_id: int, db: Session = Depends(get_session)):
             .order_by(Family.name)
         )
     ]
-    parents, children, spouses = [], [], []
+    parents, children, spouse_rows = [], [], []
     for rel in db.scalars(
         select(Relationship).where(
             or_(Relationship.member_a_id == member_id, Relationship.member_b_id == member_id)
@@ -81,7 +152,7 @@ def get_member(member_id: int, db: Session = Depends(get_session)):
             else:
                 children.append(other)
         else:
-            spouses.append(other)
+            spouse_rows.append((rel.spouse_order or 0, other))
     parent_ids = [m.id for m in parents]
     sibling_ids: list[int] = []
     if parent_ids:
@@ -94,10 +165,17 @@ def get_member(member_id: int, db: Session = Depends(get_session)):
             if rel.member_b_id != member_id and rel.member_b_id not in sibling_ids:
                 sibling_ids.append(rel.member_b_id)
     siblings = [m for m in (db.get(Member, sid) for sid in sibling_ids) if m]
-    out.parents = [_brief(m) for m in parents]
-    out.children = [_brief(m) for m in children]
-    out.siblings = [_brief(m) for m in siblings]
-    out.spouses = [_brief(m) for m in spouses]
+
+    def person_key(m: Member) -> tuple:
+        return (m.birth_order or 0, m.dob or m.created_at.date(), m.id)
+
+    out.parents = [_brief(m, gens.get(m.id, 0), sibling_count.get(m.id, 0)) for m in sorted(parents, key=person_key)]
+    out.children = [_brief(m, gens.get(m.id, 0), sibling_count.get(m.id, 0)) for m in sorted(children, key=person_key)]
+    out.siblings = [_brief(m, gens.get(m.id, 0), sibling_count.get(m.id, 0)) for m in sorted(siblings, key=person_key)]
+    out.spouses = [
+        _brief(m, gens.get(m.id, 0), sibling_count.get(m.id, 0))
+        for _, m in sorted(spouse_rows, key=lambda row: (row[0], row[1].id))
+    ]
     return out
 
 

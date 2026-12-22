@@ -55,14 +55,14 @@ export function GlobalSearch({ open, onClose }: { open: boolean; onClose: () => 
       key: `f-${f.id}`,
       href: `/families/${f.id}`,
       title: f.name,
-      meta: [f.surname, f.village].filter(Boolean).join(" · "),
+      meta: f.surname,
       kind: "family" as const,
     })),
     ...(results?.members ?? []).map((m) => ({
       key: `m-${m.id}`,
       href: `/members/${m.id}`,
       title: `${m.name} ${m.surname}`.trim(),
-      meta: m.village,
+      meta: m.surname,
       kind: "member" as const,
     })),
   ];

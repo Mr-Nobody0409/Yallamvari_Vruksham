@@ -61,7 +61,7 @@ export default function RelationshipsPage() {
             <option value="">{t("family.pick_member")}</option>
             {members.map((m) => (
               <option key={m.id} value={m.id}>
-                {fullName(m)} {m.village && `· ${m.village}`}
+                {fullName(m)}
               </option>
             ))}
           </select>
@@ -74,7 +74,7 @@ export default function RelationshipsPage() {
             <option value="">{t("family.pick_member")}</option>
             {members.map((m) => (
               <option key={m.id} value={m.id}>
-                {fullName(m)} {m.village && `· ${m.village}`}
+                {fullName(m)}
               </option>
             ))}
           </select>

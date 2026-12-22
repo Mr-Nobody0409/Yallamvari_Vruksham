@@ -4,16 +4,18 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { genderHex, type TreeData } from "@/lib/api";
 import { usePrefs } from "@/lib/prefs";
 
-const NODE_W = 168;
-const NODE_H = 148;
-const GAP_X = 34;
-const GAP_Y = 104;
-const PAD = 56;
-const R = 30;
+const NODE_W = 176;
+const NODE_H = 160;
+const GAP_X = 38;
+const UNIT_GAP = 34;
+const GAP_Y = 128;
+const PAD = 64;
+const R = 31;
 const CX = NODE_W / 2;
-const CY = 38;
+const CY = 39;
 
 type View = { tx: number; ty: number; scale: number };
+type Pos = { x: number; y: number };
 
 export function TreeCanvas({
   data,
@@ -26,9 +28,17 @@ export function TreeCanvas({
 }) {
   const { t } = usePrefs();
   const [view, setView] = useState<View>({ tx: 0, ty: 0, scale: 1 });
+  const [hiddenSpouse, setHiddenSpouse] = useState<Set<number>>(new Set());
+  const [hiddenChild, setHiddenChild] = useState<Set<number>>(new Set());
   const wrapRef = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; y: number; tx: number; ty: number; moved: number } | null>(null);
   const lastMoved = useRef(0);
+
+  useEffect(() => {
+    setHiddenSpouse(new Set());
+    setHiddenChild(new Set());
+    setView({ tx: 0, ty: 0, scale: 1 });
+  }, [data]);
 
   const layout = useMemo(() => {
     const byGen = new Map<number, typeof data.nodes>();
@@ -38,21 +48,88 @@ export function TreeCanvas({
       byGen.set(n.generation, list);
     }
     const gens = [...byGen.keys()].sort((a, b) => a - b);
-    let maxCount = 1;
-    byGen.forEach((list) => (maxCount = Math.max(maxCount, list.length)));
-    const totalW = maxCount * (NODE_W + GAP_X) - GAP_X;
-    const pos = new Map<number, { x: number; y: number }>();
-    for (const gen of gens) {
-      const list = (byGen.get(gen) ?? []).slice().sort((a, b) => a.id - b.id);
-      const rowW = list.length * (NODE_W + GAP_X) - GAP_X;
-      const startX = PAD + (totalW - rowW) / 2;
-      list.forEach((n, i) => {
-        pos.set(n.id, { x: startX + i * (NODE_W + GAP_X), y: PAD + gen * (NODE_H + GAP_Y) });
-      });
+    const partner = new Map<number, number>();
+    for (const edge of data.edges) {
+      if (edge.rel_type !== "spouse" || partner.has(edge.from_id) || partner.has(edge.to_id)) continue;
+      const a = data.nodes.find((n) => n.id === edge.from_id);
+      const b = data.nodes.find((n) => n.id === edge.to_id);
+      if (a && b && a.generation === b.generation) {
+        partner.set(edge.from_id, edge.to_id);
+        partner.set(edge.to_id, edge.from_id);
+      }
     }
-    const canvasH = (gens.length || 1) * (NODE_H + GAP_Y) + PAD * 2;
-    return { pos, canvasW: totalW + PAD * 2, canvasH };
-  }, [data.nodes]);
+
+    type Unit = { ids: number[]; width: number; key: number; order: number };
+    const makeUnits = (gen: number): Unit[] => {
+      const nodes = (byGen.get(gen) ?? []).slice().sort((a, b) => {
+        const ao = a.birth_order || 0;
+        const bo = b.birth_order || 0;
+        if (ao !== bo) return (ao || 999) - (bo || 999);
+        return a.id - b.id;
+      });
+      const seen = new Set<number>();
+      const units: Unit[] = [];
+      for (const node of nodes) {
+        if (seen.has(node.id)) continue;
+        const mateId = partner.get(node.id);
+        const mate = mateId ? nodes.find((n) => n.id === mateId) : undefined;
+        const ids = mate && !seen.has(mate.id) ? [node.id, mate.id] : [node.id];
+        ids.forEach((id) => seen.add(id));
+        units.push({
+          ids,
+          width: ids.length * NODE_W + (ids.length - 1) * GAP_X,
+          key: node.id,
+          order: node.birth_order || 999,
+        });
+      }
+      return units;
+    };
+
+    const pos = new Map<number, Pos>();
+    let maxRowW = 1;
+    for (const gen of gens) {
+      const units = makeUnits(gen);
+      const rowW = units.reduce((sum, u) => sum + u.width, 0) + Math.max(0, units.length - 1) * UNIT_GAP;
+      maxRowW = Math.max(maxRowW, rowW);
+    }
+
+    // Place rows, then move each row to sit under its parents. Three passes
+    // give a clear, centred tree without a layout library.
+    for (let pass = 0; pass < 3; pass += 1) {
+      for (const gen of gens) {
+        const units = makeUnits(gen);
+        for (const unit of units) {
+          const parentXs: number[] = [];
+          for (const id of unit.ids) {
+            for (const edge of data.edges) {
+              if (edge.rel_type === "parent_child" && edge.to_id === id) {
+                const p = pos.get(edge.from_id);
+                if (p) parentXs.push(p.x + CX);
+              }
+            }
+          }
+          unit.key = parentXs.length
+            ? parentXs.reduce((a, b) => a + b, 0) / parentXs.length
+            : Math.min(...unit.ids);
+        }
+        units.sort(
+          (a, b) => a.key - b.key || a.order - b.order || Math.min(...a.ids) - Math.min(...b.ids)
+        );
+        const rowW = units.reduce((sum, u) => sum + u.width, 0) + Math.max(0, units.length - 1) * UNIT_GAP;
+        let x = PAD + (maxRowW - rowW) / 2;
+        for (const unit of units) {
+          for (const id of unit.ids) {
+            pos.set(id, { x, y: PAD + gen * (NODE_H + GAP_Y) });
+            x += NODE_W + GAP_X;
+          }
+          x += UNIT_GAP - GAP_X;
+        }
+      }
+    }
+
+    const canvasH = Math.max(1, gens.length) * (NODE_H + GAP_Y) + PAD * 2;
+    return { pos, canvasW: maxRowW + PAD * 2, canvasH };
+  }, [data]);
 
   useEffect(() => {
     const el = wrapRef.current;
@@ -79,6 +156,21 @@ export function TreeCanvas({
     return female ? `H${n}` : `W${n}`;
   };
 
+  // One branch per child. Two parents share a middle branch, so the line does
+  // not look like it comes from only the mother or only the father.
+  const childLines = useMemo(() => {
+    const byChild = new Map<number, number[]>();
+    for (const edge of data.edges) {
+      if (edge.rel_type !== "parent_child") continue;
+      const list = byChild.get(edge.to_id) ?? [];
+      list.push(edge.from_id);
+      byChild.set(edge.to_id, list);
+    }
+    return byChild;
+  }, [data.edges]);
+
+  const hiddenCount = hiddenSpouse.size + hiddenChild.size;
+
   return (
     <div className="relative overflow-hidden rounded-2xl border border-white/10 bg-[#08100b]/85 shadow-2xl">
       <div className="absolute right-3 top-3 z-10 flex gap-1 rounded-xl border border-white/10 bg-[#08100b]/90 p-1 backdrop-blur">
@@ -97,6 +189,18 @@ export function TreeCanvas({
           ⟳
         </button>
       </div>
+      {hiddenCount > 0 && (
+        <button
+          type="button"
+          className="absolute left-3 top-3 z-10 chip border-[#4ade80]/40 text-[#4ade80]"
+          onClick={() => {
+            setHiddenSpouse(new Set());
+            setHiddenChild(new Set());
+          }}
+        >
+          {t("tree.show_all")} ({hiddenCount})
+        </button>
+      )}
       <div
         ref={wrapRef}
         className="cursor-grab touch-none select-none active:cursor-grabbing"
@@ -128,31 +232,16 @@ export function TreeCanvas({
         <svg
           width="100%"
           viewBox={`0 0 ${layout.canvasW} ${layout.canvasH}`}
-          style={{ height: Math.min(720, Math.max(440, layout.canvasH)) }}
+          style={{ height: Math.min(760, Math.max(460, layout.canvasH)) }}
           role="img"
           aria-label="Family tree"
         >
           <g transform={`translate(${view.tx} ${view.ty}) scale(${view.scale})`}>
             {data.edges.map((edge, idx) => {
+              if (edge.rel_type === "parent_child") return null;
               const a = layout.pos.get(edge.from_id);
               const b = layout.pos.get(edge.to_id);
-              if (!a || !b) return null;
-              if (edge.rel_type === "parent_child") {
-                const x1 = a.x + CX;
-                const y1 = a.y + CY + R;
-                const x2 = b.x + CX;
-                const y2 = b.y + CY - R;
-                return (
-                  <path
-                    key={`pc-${idx}`}
-                    d={`M ${x1} ${y1} C ${x1} ${y1 + 46}, ${x2} ${y2 - 46}, ${x2} ${y2}`}
-                    fill="none"
-                    stroke="#7d9a86"
-                    strokeWidth={1.8}
-                    strokeDasharray={edge.is_adopted ? "6 5" : undefined}
-                  />
-                );
-              }
+              if (!a || !b || hiddenSpouse.has(idx)) return null;
               const left = a.x <= b.x ? a : b;
               const right = a.x <= b.x ? b : a;
               const x1 = left.x + CX + R;
@@ -171,6 +260,18 @@ export function TreeCanvas({
                     strokeWidth={edge.is_intercaste ? 3 : 2}
                     strokeDasharray={edge.is_intercaste ? "8 5" : undefined}
                   />
+                  <path
+                    d={`M ${x1} ${y1} C ${x1 + 30} ${y1}, ${x2 - 30} ${y2}, ${x2} ${y2}`}
+                    fill="none"
+                    stroke="transparent"
+                    strokeWidth={16}
+                    className="cursor-pointer"
+                    onContextMenu={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setHiddenSpouse((prev) => new Set(prev).add(idx));
+                    }}
+                  />
                   <circle cx={midX} cy={(y1 + y2) / 2} r={edge.is_intercaste ? 5 : 3} fill={color} />
                   {label && (
                     <text x={midX} y={(y1 + y2) / 2 - 9} fontSize={10} fill={color} textAnchor="middle">
@@ -181,10 +282,52 @@ export function TreeCanvas({
               );
             })}
 
+            {[...childLines.entries()].map(([childId, parentIds]) => {
+              if (hiddenChild.has(childId)) return null;
+              const child = layout.pos.get(childId);
+              if (!child) return null;
+              const parentPos = parentIds.map((id) => layout.pos.get(id)).filter(Boolean) as Pos[];
+              if (parentPos.length === 0) return null;
+              const startX =
+                parentPos.reduce((sum, p) => sum + p.x + CX, 0) / parentPos.length;
+              const startY =
+                parentPos.reduce((sum, p) => sum + p.y + CY + R, 0) / parentPos.length;
+              const x2 = child.x + CX;
+              const y2 = child.y + CY - R;
+              const d = `M ${startX} ${startY} C ${startX} ${startY + 54}, ${x2} ${y2 - 54}, ${x2} ${y2}`;
+              return (
+                <g key={`pc-${childId}`}>
+                  {parentPos.length > 1 && (
+                    <circle cx={startX} cy={startY} r={3.2} fill="#7d9a86" />
+                  )}
+                  <path
+                    d={d}
+                    fill="none"
+                    stroke="#7d9a86"
+                    strokeWidth={1.8}
+                    strokeDasharray={data.edges.some((e) => e.rel_type === "parent_child" && e.to_id === childId && e.is_adopted) ? "6 5" : undefined}
+                  />
+                  <path
+                    d={d}
+                    fill="none"
+                    stroke="transparent"
+                    strokeWidth={16}
+                    className="cursor-pointer"
+                    onContextMenu={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setHiddenChild((prev) => new Set(prev).add(childId));
+                    }}
+                  />
+                </g>
+              );
+            })}
+
             {data.nodes.map((node) => {
               const p = layout.pos.get(node.id);
               if (!p) return null;
-              const isRoot = data.family.root_member_id === node.id;
+              const isRoot =
+                data.family.root_member_id === node.id || (data.head_ids ?? []).includes(node.id);
               const tone = genderHex(node.gender);
               return (
                 <g
@@ -197,7 +340,12 @@ export function TreeCanvas({
                   }}
                 >
                   {isRoot && (
-                    <circle cx={CX} cy={CY} r={R + 4} fill="none" stroke="#4ade80" strokeWidth={1.4} strokeDasharray="3 4" />
+                    <>
+                      <circle cx={CX} cy={CY} r={R + 4} fill="none" stroke="#4ade80" strokeWidth={1.4} strokeDasharray="3 4" />
+                      <text x={CX} y={CY - R - 12} fontSize={9} fill="#4ade80" textAnchor="middle" fontWeight={700}>
+                        ★ {t("member.head").toUpperCase()}
+                      </text>
+                    </>
                   )}
                   <circle
                     cx={CX}
@@ -225,22 +373,28 @@ export function TreeCanvas({
                       ⚑
                     </text>
                   )}
-                  <text x={CX} y={84} fontSize={12.5} fontWeight={600} fill="#e8f5ec" textAnchor="middle">
+                  <text x={CX} y={88} fontSize={12.5} fontWeight={600} fill="#e8f5ec" textAnchor="middle">
                     {node.name.length > 18 ? node.name.slice(0, 17) + "…" : node.name}
                   </text>
-                  <text x={CX} y={99} fontSize={10} fill="#98a0ae" textAnchor="middle">
+                  <text x={CX} y={104} fontSize={10} fill="#98a0ae" textAnchor="middle">
                     {[node.surname, node.village].filter(Boolean).join(" · ").slice(0, 24) || "—"}
                   </text>
                   {node.married_from && (
-                    <text x={CX} y={113} fontSize={9.5} fill="#8fc9a8" textAnchor="middle">
-                      ⌂ {node.married_from.slice(0, 22)}
+                    <text x={CX} y={119} fontSize={9.5} fill="#8fc9a8" textAnchor="middle">
+                      ⌂ {node.married_from.slice(0, 21)}
                     </text>
                   )}
-                  <text x={CX} y={127} fontSize={8} fill="#6f8a78" letterSpacing={1} textAnchor="middle">
-                    GEN {node.generation + 1}
+                  {node.married_to && (
+                    <text x={CX} y={132} fontSize={9.5} fill="#f9a8d4" textAnchor="middle">
+                      → {node.married_to.slice(0, 21)}
+                    </text>
+                  )}
+                  <text x={CX} y={146} fontSize={8} fill="#6f8a78" letterSpacing={0.7} textAnchor="middle">
+                    {t("tree.generation_short").toUpperCase()} {node.generation + 1}
+                    {node.birth_order ? ` · #${node.birth_order}` : ""}
                   </text>
                   {node.is_adopted && (
-                    <text x={CX} y={140} fontSize={8.5} fill="#c4b5fd" textAnchor="middle">
+                    <text x={CX} y={157} fontSize={8.5} fill="#c4b5fd" textAnchor="middle">
                       {t("member.adopted")}
                     </text>
                   )}

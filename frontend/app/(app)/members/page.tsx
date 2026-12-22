@@ -1,9 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { api, errorText, fullName, genderHex, type MemberBrief, type MemberDetail } from "@/lib/api";
 import { usePrefs } from "@/lib/prefs";
+import { formatDate, formatYear, livedYears, yearsBetween } from "@/lib/format";
 import { Modal } from "@/components/Modal";
 import { MemberForm } from "@/components/MemberForm";
 import {
@@ -11,7 +12,6 @@ import {
   IconFlag,
   IconLeaf,
   IconMemorial,
-  IconPin,
   IconPlus,
   IconSearch,
   IconTrash,
@@ -23,6 +23,9 @@ export default function MembersPage() {
   const { t } = usePrefs();
   const [members, setMembers] = useState<MemberBrief[]>([]);
   const [q, setQ] = useState("");
+  const [gender, setGender] = useState("");
+  const [generation, setGeneration] = useState("");
+  const [siblingsOnly, setSiblingsOnly] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [editing, setEditing] = useState<MemberBrief | null>(null);
@@ -45,6 +48,22 @@ export default function MembersPage() {
     return () => clearTimeout(id);
   }, [load]);
 
+  const generations = useMemo(
+    () => [...new Set(members.map((m) => m.generation))].sort((a, b) => a - b),
+    [members]
+  );
+
+  const shown = useMemo(
+    () =>
+      members.filter((m) => {
+        if (gender && m.gender !== gender) return false;
+        if (generation !== "" && m.generation !== Number(generation)) return false;
+        if (siblingsOnly && !(m.sibling_count > 0)) return false;
+        return true;
+      }),
+    [members, gender, generation, siblingsOnly]
+  );
+
   async function remove(m: MemberBrief) {
     if (!window.confirm(`${t("common.confirm")}\n${m.name} ${m.surname}`)) return;
     try {
@@ -53,6 +72,12 @@ export default function MembersPage() {
     } catch (e) {
       setError(errorText(e));
     }
+  }
+
+  function clearFilters() {
+    setGender("");
+    setGeneration("");
+    setSiblingsOnly(false);
   }
 
   return (
@@ -79,81 +104,114 @@ export default function MembersPage() {
         </button>
       </div>
 
-      <div className="flex w-full max-w-sm items-center gap-2 rounded-xl border border-white/10 bg-black/25 px-3 py-2 focus-within:border-[#4ade80]/50">
-        <IconSearch size={15} className="text-[#7f879a]" />
-        <input
-          className="w-full bg-transparent text-sm text-[#eae6dc] outline-none placeholder:text-[#6b7382]"
-          placeholder={t("members.search_ph")}
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-        />
+      <div className="flex flex-wrap items-end gap-2">
+        <div className="flex min-w-56 flex-1 items-center gap-2 rounded-xl border border-white/10 bg-black/25 px-3 py-2 focus-within:border-[#4ade80]/50">
+          <IconSearch size={15} className="text-[#7f879a]" />
+          <input
+            className="w-full bg-transparent text-sm text-[#eae6dc] outline-none placeholder:text-[#6b7382]"
+            placeholder={t("members.search_ph")}
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+          />
+        </div>
+        <select className="input max-w-40" value={gender} onChange={(e) => setGender(e.target.value)}
+          aria-label={t("members.filter_gender")}>
+          <option value="">{t("members.filter_gender")}: {t("members.all")}</option>
+          <option value="male">{t("gender.male")}</option>
+          <option value="female">{t("gender.female")}</option>
+          <option value="other">{t("gender.other")}</option>
+        </select>
+        <select className="input max-w-40" value={generation} onChange={(e) => setGeneration(e.target.value)}
+          aria-label={t("members.filter_generation")}>
+          <option value="">{t("members.filter_generation")}: {t("members.all")}</option>
+          {generations.map((g) => (
+            <option key={g} value={g}>{t("tree.generation_short")} {g + 1}</option>
+          ))}
+        </select>
+        <button
+          type="button"
+          className={`chip ${siblingsOnly ? "border-[#4ade80]/50 text-[#4ade80]" : ""}`}
+          onClick={() => setSiblingsOnly((v) => !v)}
+        >
+          {t("members.siblings_only")}
+        </button>
+        {(gender || generation !== "" || siblingsOnly) && (
+          <button type="button" className="chip" onClick={clearFilters}>
+            {t("members.clear_filters")}
+          </button>
+        )}
       </div>
 
       {error && <p className="field-error">{error}</p>}
 
       {loading ? (
         <p className="panel text-sm text-[#8b93a3]">{t("common.loading")}</p>
-      ) : members.length === 0 ? (
+      ) : shown.length === 0 ? (
         <div className="panel py-10 text-center">
           <IconUsers size={28} className="mx-auto text-[#3f4552]" />
           <p className="mt-3 text-sm text-[#8b93a3]">{t("members.empty")}</p>
         </div>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {members.map((m, i) => (
-            <div
-              key={m.id}
-              className="panel-hover rise flex items-center gap-3 !p-3.5"
-              style={{ animationDelay: `${Math.min(i, 12) * 35}ms` }}
-            >
-              <span
-                className="grid h-10 w-10 shrink-0 place-items-center rounded-full border-2 bg-[#0d1511] text-sm font-semibold"
-                style={{ borderColor: genderHex(m.gender), color: genderHex(m.gender) }}
+          {shown.map((m, i) => {
+            const lived = m.is_alive ? yearsBetween(m.dob) : livedYears(m.dob, m.dod);
+            return (
+              <div
+                key={m.id}
+                className="panel-hover rise flex items-center gap-3 !p-3.5"
+                style={{ animationDelay: `${Math.min(i, 12) * 35}ms` }}
               >
-                {m.name.slice(0, 1).toUpperCase()}
-              </span>
-              <div className="min-w-0 flex-1">
-                <Link href={`/members/${m.id}`} className="flex items-center gap-1.5 truncate text-sm font-medium text-[#e9e3d6] hover:text-[#4ade80]">
-                  {fullName(m)}
-                  {!m.is_alive && <IconMemorial size={12} className="shrink-0 text-[#9ca3af]" />}
-                  {m.is_alive && <IconLeaf size={12} className="shrink-0 text-[#4ade80]" />}
-                  {m.relation_unknown && <IconFlag size={12} className="shrink-0 text-amber-300" />}
-                </Link>
-                <p className="flex flex-wrap items-center gap-x-2 truncate text-[11px] text-[#7f879a]">
-                  <span>{m.village || "—"}</span>
-                  {m.married_from && (
-                    <span className="inline-flex items-center gap-1 text-[#8fc9a8]">
-                      <IconPin size={10} /> {m.married_from}
-                    </span>
-                  )}
-                  {m.dob && <span>{m.dob}</span>}
-                </p>
-              </div>
-              <div className="flex shrink-0 items-center gap-0.5">
-                <button
-                  type="button"
-                  className="btn-ghost px-2 text-xs"
-                  onClick={() => {
-                    setEditing(m);
-                    setShowForm(true);
-                  }}
-                  title={t("common.edit")}
-                  aria-label={t("common.edit")}
+                <span
+                  className="grid h-10 w-10 shrink-0 place-items-center rounded-full border-2 bg-[#0d1511] text-sm font-semibold"
+                  style={{ borderColor: genderHex(m.gender), color: genderHex(m.gender) }}
                 >
-                  <IconEdit size={14} />
-                </button>
-                <button
-                  type="button"
-                  className="btn-ghost px-2 text-xs hover:!bg-rose-500/10 hover:!text-rose-300"
-                  onClick={() => remove(m)}
-                  title={t("common.delete")}
-                  aria-label={t("common.delete")}
-                >
-                  <IconTrash size={14} />
-                </button>
+                  {m.name.slice(0, 1).toUpperCase()}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <Link href={`/members/${m.id}`} className="flex items-center gap-1.5 truncate text-sm font-medium text-[#e9e3d6] hover:text-[#4ade80]">
+                    {fullName(m)}
+                    {!m.is_alive && <IconMemorial size={12} className="shrink-0 text-[#9ca3af]" />}
+                    {m.is_alive && <IconLeaf size={12} className="shrink-0 text-[#4ade80]" />}
+                    {m.relation_unknown && <IconFlag size={12} className="shrink-0 text-amber-300" />}
+                  </Link>
+                  <p className="flex flex-wrap items-center gap-x-2 truncate text-[11px] text-[#7f879a]">
+                    <span>{t("tree.generation_short")} {m.generation + 1}</span>
+                    {m.dob && <span>{formatDate(m.dob)}</span>}
+                    {m.is_alive && m.dob && lived !== null && (
+                      <span>{t("member.age")} {lived} {t("member.years")}</span>
+                    )}
+                    {!m.is_alive && lived !== null && (
+                      <span>{t("member.lived")} {lived} {t("member.years")}</span>
+                    )}
+                    {!m.is_alive && m.dod && <span>† {formatYear(m.dod)}</span>}
+                  </p>
+                </div>
+                <div className="flex shrink-0 items-center gap-0.5">
+                  <button
+                    type="button"
+                    className="btn-ghost px-2 text-xs"
+                    onClick={() => {
+                      setEditing(m);
+                      setShowForm(true);
+                    }}
+                    title={t("common.edit")}
+                    aria-label={t("common.edit")}
+                  >
+                    <IconEdit size={14} />
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-ghost px-2 text-xs hover:!bg-rose-500/10 hover:!text-rose-300"
+                    onClick={() => remove(m)}
+                    title={t("common.delete")}
+                    aria-label={t("common.delete")}
+                  >
+                    <IconTrash size={14} />
+                  </button>
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
@@ -167,6 +225,7 @@ export default function MembersPage() {
         >
           <MemberForm
             initial={editing}
+            members={members.filter((m) => m.id !== editing?.id)}
             onClose={() => {
               setShowForm(false);
               setEditing(null);

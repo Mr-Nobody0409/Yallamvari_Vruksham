@@ -18,6 +18,8 @@ COLUMNS: dict[str, list[str]] = {
         "dob DATE",
         "dod DATE",
         "married_from VARCHAR(120) NOT NULL DEFAULT ''",
+        "married_to VARCHAR(120) NOT NULL DEFAULT ''",
+        "birth_order INTEGER NOT NULL DEFAULT 0",
         "relation_unknown BOOLEAN NOT NULL DEFAULT FALSE",
         "is_adopted BOOLEAN NOT NULL DEFAULT FALSE",
     ],

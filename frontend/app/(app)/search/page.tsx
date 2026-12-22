@@ -101,7 +101,7 @@ export default function SearchPage() {
                     <Link href={`/families/${f.id}`} className="flex-1 truncate text-sm font-medium text-[#e3ded2] hover:text-[#4ade80]">
                       {f.name}
                     </Link>
-                    <span className="text-[11px] text-[#7f879a]">{[f.surname, f.village].filter(Boolean).join(" · ")}</span>
+                    <span className="text-[11px] text-[#7f879a]">{f.surname}</span>
                   </li>
                 ))}
               </ul>
@@ -126,7 +126,7 @@ export default function SearchPage() {
                     <Link href={`/members/${m.id}`} className="flex-1 truncate text-sm font-medium text-[#e3ded2] hover:text-[#4ade80]">
                       {fullName(m)}
                     </Link>
-                    <span className="text-[11px] text-[#7f879a]">{m.village}</span>
+                    <span className="text-[11px] text-[#7f879a]">{m.surname}</span>
                   </li>
                 ))}
               </ul>

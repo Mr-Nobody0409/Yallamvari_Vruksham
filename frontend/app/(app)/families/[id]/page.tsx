@@ -12,12 +12,10 @@ import { MemberForm } from "@/components/MemberForm";
 import { FamilyPhotos } from "@/components/FamilyPhotos";
 import {
   IconEdit,
-  IconLink,
   IconPlus,
   IconFlag,
   IconLeaf,
   IconMemorial,
-  IconPin,
   IconTrash,
   IconTree,
   IconUsers,
@@ -117,7 +115,7 @@ export default function FamilyDetailPage() {
                 <StarButton active={family.is_favorite} onClick={toggleFavorite} label={t("common.favorite")} size={22} />
               </div>
               <p className="mt-1 text-sm text-[#98a0ae]">
-                {family.surname || "—"} · {family.village || "—"}
+                {family.surname || "—"}
               </p>
               <p className="mt-1.5 text-xs text-[#8b93a3]">
                 {t("family.root")}:{" "}
@@ -129,10 +127,6 @@ export default function FamilyDetailPage() {
             <Link href={`/tree?family=${family.id}`} className="btn-primary">
               <IconTree size={16} />
               {t("family.view_tree")}
-            </Link>
-            <Link href={`/connections?family=${family.id}`} className="btn-outline">
-              <IconLink size={16} />
-              {t("nav.connections")}
             </Link>
             <button type="button" className="btn-outline" onClick={() => setShowEdit(true)}>
               <IconEdit size={15} />
@@ -186,13 +180,7 @@ export default function FamilyDetailPage() {
                     {m.relation_unknown && <IconFlag size={11} className="text-amber-300" />}
                   </Link>
                   <p className="flex flex-wrap items-center gap-x-2 truncate text-[11px] text-[#7f879a]">
-                    {m.id === family.root_member_id && <span className="text-[#4ade80]">★ {t("family.root")}</span>}
-                    <span>{m.village || "—"}</span>
-                    {m.married_from && (
-                      <span className="inline-flex items-center gap-1 text-[#8fc9a8]">
-                        <IconPin size={10} /> {m.married_from}
-                      </span>
-                    )}
+                    {m.id === family.root_member_id && <span className="text-[#4ade80]">★ {t("member.head")}</span>}
                   </p>
                 </div>
                 <button
@@ -217,7 +205,7 @@ export default function FamilyDetailPage() {
               <option value="">{t("family.pick_member")}</option>
               {available.map((m) => (
                 <option key={m.id} value={m.id}>
-                  {fullName(m)} {m.village && `· ${m.village}`}
+                  {fullName(m)}
                 </option>
               ))}
             </select>
@@ -246,6 +234,7 @@ export default function FamilyDetailPage() {
         <Modal title={t("family.add_new")} onClose={() => setShowAddNew(false)}>
           <MemberForm
             familyId={family.id}
+            members={family.members}
             onClose={() => setShowAddNew(false)}
             onSaved={(_m: MemberDetail) => {
               setShowAddNew(false);

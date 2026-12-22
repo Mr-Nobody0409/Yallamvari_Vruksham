@@ -13,6 +13,7 @@ import {
   type Relationship,
 } from "@/lib/api";
 import { usePrefs } from "@/lib/prefs";
+import { formatDate, formatYear, livedYears, yearsBetween } from "@/lib/format";
 import { Modal } from "@/components/Modal";
 import { MemberForm } from "@/components/MemberForm";
 import {
@@ -22,7 +23,6 @@ import {
   IconLeaf,
   IconLink,
   IconMemorial,
-  IconPin,
   IconRoute,
   IconUsers,
 } from "@/components/icons";
@@ -44,11 +44,14 @@ export default function MemberDetailPage() {
   const [adopted, setAdopted] = useState(false);
   const [spouseOrder, setSpouseOrder] = useState("1");
   const [coParent, setCoParent] = useState("");
+  const [birthOrder, setBirthOrder] = useState("");
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
     try {
-      setMember(await api<MemberDetail>(`members/${memberId}`));
+      const detail = await api<MemberDetail>(`members/${memberId}`);
+      setMember(detail);
+      setBirthOrder(String(detail.birth_order || ""));
       setRels(await api<Relationship[]>(`relationships?member_id=${memberId}`));
       setError("");
     } catch (e) {
@@ -160,6 +163,33 @@ export default function MemberDetailPage() {
     }
   }
 
+  async function saveBirthOrder(e: React.FormEvent) {
+    e.preventDefault();
+    if (!member) return;
+    try {
+      await api(`members/${memberId}`, {
+        method: "PATCH",
+        json: {
+          name: member.name,
+          surname: member.surname,
+          village: member.village,
+          gender: member.gender,
+          is_alive: member.is_alive,
+          dob: member.dob,
+          dod: member.dod,
+          married_from: member.married_from,
+          married_to: member.married_to,
+          birth_order: Number(birthOrder) || 0,
+          relation_unknown: member.relation_unknown,
+          is_adopted: member.is_adopted,
+        },
+      });
+      load();
+    } catch (err) {
+      setError(errorText(err));
+    }
+  }
+
   const relationsFor = (otherId: number, type: string) =>
     rels.filter(
       (r) =>
@@ -169,6 +199,10 @@ export default function MemberDetailPage() {
     );
 
   const genderKey = member.gender || "unknown";
+  const isFamilyHead = member.families.some((f) => f.root_member_id === member.id);
+  const livedCount = member.is_alive
+    ? yearsBetween(member.dob)
+    : livedYears(member.dob, member.dod);
 
   const sections = [
     { title: t("member.parents"), list: member.parents, type: "parent_child", icon: <IconUsers size={15} /> },
@@ -198,8 +232,6 @@ export default function MemberDetailPage() {
               <h1 className="display mt-1 text-3xl text-[#e9f2ec]">
                 {member.name} {member.surname}
               </h1>
-              <p className="mt-1 text-sm text-[#98a0ae]">{member.village || "—"}</p>
-
               <div className="mt-2.5 flex flex-wrap gap-1.5">
                 <span
                   className="chip"
@@ -211,6 +243,9 @@ export default function MemberDetailPage() {
                   {member.is_alive ? <IconLeaf size={12} /> : <IconMemorial size={12} />}
                   {member.is_alive ? t("member.alive") : t("member.deceased")}
                 </span>
+                {isFamilyHead && (
+                  <span className="chip border-[#4ade80]/50 text-[#4ade80]">★ {t("member.head")}</span>
+                )}
                 {member.is_adopted && (
                   <span className="chip border-violet-400/30 text-violet-300">{t("member.adopted")}</span>
                 )}
@@ -228,11 +263,11 @@ export default function MemberDetailPage() {
               </div>
 
               <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11.5px] text-[#8b93a3]">
-                {member.dob && <span>{t("member.dob")}: {member.dob}</span>}
-                {member.dod && <span>{t("member.dod")}: {member.dod}</span>}
-                {member.married_from && (
-                  <span className="inline-flex items-center gap-1 text-[#8fc9a8]">
-                    <IconPin size={11} /> {t("member.from_place")}: {member.married_from}
+                {member.dob && <span>{t("member.dob")}: {formatDate(member.dob)}</span>}
+                {!member.is_alive && member.dod && <span>{t("member.dod")}: {formatYear(member.dod)}</span>}
+                {livedCount !== null && (
+                  <span className="text-[#86efac]">
+                    {member.is_alive ? t("member.age") : t("member.lived")}: {livedCount} {t("member.years")}
                   </span>
                 )}
               </div>
@@ -336,6 +371,23 @@ export default function MemberDetailPage() {
         ))}
       </div>
 
+      <form onSubmit={saveBirthOrder} className="panel flex flex-wrap items-end gap-3">
+        <div className="min-w-56 flex-1">
+          <h2 className="display text-base text-[#e6efe9]">{t("member.birth_order")}</h2>
+          <p className="mt-1 text-xs text-[#7f879a]">{t("member.birth_order_hint")}</p>
+        </div>
+        <input
+          type="number"
+          min={0}
+          max={99}
+          className="input max-w-28"
+          value={birthOrder}
+          onChange={(e) => setBirthOrder(e.target.value)}
+          aria-label={t("member.birth_order")}
+        />
+        <button type="submit" className="btn-outline">{t("common.save")}</button>
+      </form>
+
       <form onSubmit={addRelationship} className="panel space-y-3">
         <h2 className="display flex items-center gap-2 text-base text-[#e6efe9]">
           <IconLink size={15} className="text-[#4ade80]" />
@@ -350,7 +402,14 @@ export default function MemberDetailPage() {
               id="rel-type"
               className="input"
               value={relType}
-              onChange={(e) => setRelType(e.target.value as "parent_child" | "spouse")}
+              onChange={(e) => {
+                const value = e.target.value as "parent_child" | "spouse";
+                setRelType(value);
+                if (value === "spouse" && member.spouses.length > 0) {
+                  const top = Math.max(...member.spouses.map((s) => spouseOrderOf(s.id)));
+                  setSpouseOrder(String(top + 1));
+                }
+              }}
             >
               <option value="parent_child">{t("member.parent_child")}</option>
               <option value="spouse">{t("member.spouse")}</option>
@@ -398,7 +457,7 @@ export default function MemberDetailPage() {
                 .filter((m) => m.id !== memberId)
                 .map((m) => (
                   <option key={m.id} value={m.id}>
-                    {fullName(m)} {m.village && `· ${m.village}`}
+                    {fullName(m)}
                   </option>
                 ))}
             </select>

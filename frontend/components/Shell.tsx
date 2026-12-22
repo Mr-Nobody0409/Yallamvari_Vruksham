@@ -14,7 +14,6 @@ import {
   IconClose,
   IconFamily,
   IconHome,
-  IconLink,
   IconLogout,
   IconMenu,
   IconRoute,
@@ -44,15 +43,7 @@ const GROUPS: { title: string; keys: { href: string; key: string; icon: React.Re
     title: "nav.group.explore",
     keys: [
       { href: "/relationships", key: "nav.relationships", icon: <IconRoute />, hint: "Verified shortest path" },
-      { href: "/connections", key: "nav.connections", icon: <IconLink />, hint: "Bridge two families" },
       { href: "/search", key: "nav.search", icon: <IconSearch />, hint: "Find anyone" },
-    ],
-  },
-  {
-    title: "nav.group.manage",
-    keys: [
-      { href: "/settings", key: "nav.settings", icon: <IconSettings />, hint: "Language and colors" },
-      { href: "/backup", key: "nav.backup", icon: <IconArchive />, hint: "Export and restore" },
     ],
   },
 ];
@@ -230,17 +221,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
             </span>
           )}
         </div>
-        <button
-          type="button"
-          onClick={logout}
-          className={`flex w-full items-center gap-3 rounded-xl px-3 py-2 text-xs text-[#8b93a3] transition hover:bg-rose-500/10 hover:text-rose-300 ${
-            compact ? "justify-center" : ""
-          }`}
-          title={t("nav.logout")}
-        >
-          <IconLogout size={16} />
-          {!compact && t("nav.logout")}
-        </button>
       </div>
     </div>
   );
@@ -377,13 +357,13 @@ export function Shell({ children }: { children: React.ReactNode }) {
                         {t("nav.menu_settings")}
                       </Link>
                       <Link
-                        href="/connections"
+                        href="/backup"
                         role="menuitem"
                         onClick={() => setMenuOpen(false)}
                         className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs text-[#cfd8d2] transition hover:bg-white/6 hover:text-[#e8f5ec]"
                       >
-                        <IconLink size={15} className="text-[#7f879a]" />
-                        {t("nav.menu_connections")}
+                        <IconArchive size={15} className="text-[#7f879a]" />
+                        {t("nav.menu_backup")}
                       </Link>
                       <div className="my-1 h-px bg-white/8" />
                       <button

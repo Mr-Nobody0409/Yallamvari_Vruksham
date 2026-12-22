@@ -48,7 +48,6 @@ export function PathView({ result }: { result: PathResult }) {
               <Link href={`/members/${node.id}`} className="text-sm font-semibold text-[#e9e3d6] transition hover:text-[#4ade80]">
                 {node.name} {node.surname}
               </Link>
-              {node.village && <span className="ml-2 text-[11px] text-[#7f879a]">{node.village}</span>}
               {step && (
                 <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-[#98a0ae]">
                   <span className="text-[#8fc9a8]">↳ {stepLabel(step)}</span>

@@ -4,12 +4,16 @@ Single-owner, private family tree site. No registration, no public pages.
 Next.js frontend + FastAPI backend + PostgreSQL.
 
 UI: green and black heritage theme, small tree marks in a few key places,
-collapsible sidebar (all sections), owner menu at the top right, top-bar command
-search (Ctrl/⌘ K), and a photo gallery for every family.
+collapsible sidebar, owner menu at the top right (settings, backup and restore,
+log out), top-bar command search (Ctrl/⌘ K), and a photo gallery for every family.
 
-People fields: gender (blue / pink), alive or deceased with birth and death
-dates, married-from village for women who married in, adopted flag, and a
-"relation not confirmed" flag that can be cleared later.
+People fields: gender (blue / pink), alive or deceased, birth date in dd/mm/yyyy,
+death year, married-from and married-to places for women, elder/younger birth
+order, adopted flag, and a "relation not confirmed" flag that can be cleared later.
+
+Tree: one full tree for every family, plus one sub tree per family. Two parents
+share a middle branch to their child. Right-click a line to hide it. The family
+head carries a star mark.
 
 ## Live site
 
@@ -46,7 +50,8 @@ families(id, name, surname, village, root_member_id → members.id,
          is_favorite bool, created_at)
 
 members(id, name, surname, village, gender, is_alive, dob, dod,
-        married_from, relation_unknown, is_adopted, created_at)  -- one row per person
+        married_from, married_to, birth_order, relation_unknown,
+        is_adopted, created_at)  -- one row per person
 
 family_members(family_id → families.id, member_id → members.id,
                PRIMARY KEY(family_id, member_id))         -- many-to-many, dedup identity
@@ -84,7 +89,14 @@ Complexity: O(V + E) per query.
 
 ## Tree layout
 
-`GET /api/tree/family/{id}` walks every verified edge from the family members, so the whole connected tree stays visible, not only the first generation. Generations come from parent links (roots = 0, child = deepest parent + 1, cycle-safe); spouses sit on the partner's row. The frontend draws circles coloured by gender, marks alive or deceased, shows the married-from place and the adopted flag, labels the 1st or 2nd wife on the marriage link, and supports drag-pan, wheel/button zoom, and click-to-profile.
+`GET /api/tree/full` returns every person. `GET /api/tree/family/{id}` returns one
+family tree and keeps the parents of a married-in woman out unless they belong to
+the same surname (a cousin marriage). Generations come from parent links (roots =
+0, child = deepest parent + 1, cycle-safe); spouses sit on the partner's row.
+Birth order places elder and younger siblings. The frontend draws circles coloured
+by gender, marks the family head, alive or deceased, married places and the
+adopted flag, labels the 1st or 2nd wife on the marriage link, and supports
+drag-pan, wheel/button zoom, click-to-profile, and right-click to hide a line.
 
 ## Repo tree
 
@@ -96,7 +108,7 @@ backend/
   requirements.txt  Dockerfile  .env.example
 frontend/
   app/(app)/{page,families,families/[id],members,members/[id],tree,
-             relationships,connections,search,settings,backup}/page.tsx
+             relationships,search,settings,backup}/page.tsx
   app/login/page.tsx  app/api/[...path]/route.ts  app/layout.tsx
   components/{Shell,GlobalSearch,Modal,StarButton,FamilyForm,MemberForm,
               FamilyPhotos,PathView,TreeCanvas,icons}.tsx
@@ -125,7 +137,8 @@ render.yaml  docker-compose.yml  .env.example  README.md
 | POST | `/api/members/{id}/confirm` | clear the "relation not confirmed" flag |
 | GET | `/api/search?q=&favorite=` | global search |
 | GET | `/api/stats` | dashboard counts, favorites, recent |
-| GET | `/api/tree/family/{id}` | generations + edges |
+| GET | `/api/tree/family/{id}` | one family tree: generations + edges |
+| GET | `/api/tree/full` | full tree with every member and family head |
 | GET/POST | `/api/families/{id}/photos` | list / upload a family photo (multipart) |
 | GET | `/api/photos/{id}/image` | serve the stored image (auth required) |
 | PATCH/DELETE | `/api/photos/{id}` | rename caption / delete |
@@ -220,8 +233,8 @@ Not supported for this design: the proxy and middleware need a Node server. Use 
 - [ ] Logout clears the cookie and `/` redirects again.
 - [ ] Add a family, star it, reload: it stays starred and appears first.
 - [ ] Add two members, link parent-child and a flagged spouse; the member page shows the inter-caste badge.
-- [ ] `/tree` shows generations, zoom/pan work, spouse connector uses the chosen color.
-- [ ] `/relationships` finds the same path you entered; `/connections` bridges the two families.
+- [ ] `/tree` switches between the full tree and each family tree; zoom/pan work; spouse connector uses the chosen color; right-click hides a line.
+- [ ] `/relationships` finds the same path you entered.
 - [ ] `/search` finds a name, surname and village; favorites filter works.
 - [ ] `/settings` switches to Telugu and changes the highlight color.
 - [ ] `/families/{id}` uploads a photo, shows it in the gallery, opens it, and deletes it.

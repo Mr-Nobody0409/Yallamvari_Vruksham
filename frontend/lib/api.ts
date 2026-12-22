@@ -9,8 +9,12 @@ export type MemberBrief = {
   dob: string | null;
   dod: string | null;
   married_from: string;
+  married_to: string;
+  birth_order: number;
   relation_unknown: boolean;
   is_adopted: boolean;
+  generation: number;
+  sibling_count: number;
 };
 
 export const GENDER_HEX: Record<Gender | "unknown", string> = {
@@ -106,6 +110,7 @@ export type TreeData = {
     spouse_order: number;
     co_parent_id: number | null;
   }[];
+  head_ids: number[];
 };
 
 export type SurnameGroup = {
