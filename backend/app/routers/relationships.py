@@ -22,6 +22,25 @@ router = APIRouter(
 )
 
 
+def _join_families(db: Session, a_id: int, b_id: int) -> None:
+    """Keep family membership in step with a new verified relationship.
+
+    If one person already belongs to a family, the other person joins the
+    same families. This keeps the family page and the tree in agreement.
+    """
+    family_ids = set(
+        db.scalars(
+            select(FamilyMember.family_id).where(
+                FamilyMember.member_id.in_([a_id, b_id])
+            )
+        )
+    )
+    for family_id in family_ids:
+        for member_id in (a_id, b_id):
+            if not db.get(FamilyMember, (family_id, member_id)):
+                db.add(FamilyMember(family_id=family_id, member_id=member_id))
+
+
 @router.get("", response_model=list[RelationshipOut])
 def list_relationships(
     member_id: int | None = None, db: Session = Depends(get_session)
@@ -54,6 +73,8 @@ def create_relationship(payload: RelationshipIn, db: Session = Depends(get_sessi
         raise HTTPException(409, "This relationship already exists")
     rel = Relationship(**payload.model_dump())
     db.add(rel)
+    db.flush()
+    _join_families(db, payload.member_a_id, payload.member_b_id)
     db.commit()
     db.refresh(rel)
     return rel

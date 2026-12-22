@@ -48,8 +48,50 @@ def ensure_schema() -> None:
                     print(f"Could not add {table}.{column}: {exc}")
 
 
+def link_connected_members() -> None:
+    """Repair family membership for people already joined by relationships.
+
+    Older data can hold members that are connected in the tree but not in
+    the family list. This adds the missing links once and is safe to run again.
+    """
+    from collections import deque
+
+    from .models import FamilyMember, Relationship
+
+    with SessionLocal() as db:
+        rels = list(db.query(Relationship.member_a_id, Relationship.member_b_id))
+        if not rels:
+            return
+        neighbours: dict[int, list[int]] = {}
+        for a_id, b_id in rels:
+            neighbours.setdefault(a_id, []).append(b_id)
+            neighbours.setdefault(b_id, []).append(a_id)
+        links = list(db.query(FamilyMember.family_id, FamilyMember.member_id))
+        by_family: dict[int, list[int]] = {}
+        for family_id, member_id in links:
+            by_family.setdefault(family_id, []).append(member_id)
+        added = 0
+        for family_id, members in by_family.items():
+            seen = set(members)
+            queue = deque(members)
+            while queue:
+                current = queue.popleft()
+                for other in neighbours.get(current, []):
+                    if other not in seen:
+                        seen.add(other)
+                        queue.append(other)
+            for member_id in seen:
+                if not db.get(FamilyMember, (family_id, member_id)):
+                    db.add(FamilyMember(family_id=family_id, member_id=member_id))
+                    added += 1
+        if added:
+            db.commit()
+            print(f"Linked {added} connected members into their families.")
+
+
 def init_db() -> None:
     ensure_schema()
+    link_connected_members()
     if not settings.owner_password_hash:
         print("OWNER_PASSWORD_HASH is empty. Set it before you start the app.")
         return
