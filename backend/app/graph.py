@@ -5,6 +5,7 @@ from collections import defaultdict, deque
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from .kinship import relation_labels
 from .models import Member, Relationship
 from .schemas import MemberBrief, PathOut, PathStep
 
@@ -60,6 +61,12 @@ def _edge_nodes(start: int, edges: list[Relationship]) -> list[int]:
     return nodes
 
 
+def _direction(rel: Relationship, cur: int) -> str:
+    if rel.rel_type == "spouse":
+        return "spouse"
+    return "child" if rel.member_a_id == cur else "parent"
+
+
 def path_to_out(db: Session, start: int, edges: list[Relationship] | None) -> PathOut:
     if edges is None:
         return PathOut(found=False, note="No verified relationship path exists in the database.")
@@ -67,10 +74,14 @@ def path_to_out(db: Session, start: int, edges: list[Relationship] | None) -> Pa
     people = {m.id: m for m in db.scalars(select(Member).where(Member.id.in_(node_ids)))} if node_ids else {}
     nodes = [MemberBrief.model_validate(people[i]) for i in node_ids if i in people]
     steps: list[PathStep] = []
+    directions: list[str] = []
     cur = start
     for rel in edges:
         nxt = rel.member_b_id if rel.member_a_id == cur else rel.member_a_id
         a, b = people.get(cur), people.get(nxt)
+        direction = _direction(rel, cur)
+        directions.append(direction)
+        step_en, _, step_phonetic = relation_labels([direction], b.gender if b else "")
         steps.append(
             PathStep(
                 from_id=cur,
@@ -83,10 +94,26 @@ def path_to_out(db: Session, start: int, edges: list[Relationship] | None) -> Pa
                     else "child_parent"
                 ),
                 is_intercaste=rel.is_intercaste,
+                from_gender=a.gender if a else "",
+                to_gender=b.gender if b else "",
+                relation_en=step_en,
+                relation_phonetic=step_phonetic,
             )
         )
         cur = nxt
-    return PathOut(found=True, nodes=nodes, steps=steps, hops=len(steps))
+    end = people.get(node_ids[-1]) if node_ids else None
+    relation_en, relation_te, relation_phonetic = relation_labels(
+        directions, end.gender if end else ""
+    )
+    return PathOut(
+        found=True,
+        nodes=nodes,
+        steps=steps,
+        hops=len(steps),
+        relation_en=relation_en,
+        relation_te=relation_te,
+        relation_phonetic=relation_phonetic,
+    )
 
 
 def shortest_path(db: Session, start: int, goal: int, adj=None) -> PathOut:
@@ -94,7 +121,15 @@ def shortest_path(db: Session, start: int, goal: int, adj=None) -> PathOut:
         member = db.get(Member, start)
         if not member:
             return PathOut(found=False, note="Member not found.")
-        return PathOut(found=True, nodes=[MemberBrief.model_validate(member)], hops=0)
+        relation_en, relation_te, relation_phonetic = relation_labels([], member.gender)
+        return PathOut(
+            found=True,
+            nodes=[MemberBrief.model_validate(member)],
+            hops=0,
+            relation_en=relation_en,
+            relation_te=relation_te,
+            relation_phonetic=relation_phonetic,
+        )
     adj = adj if adj is not None else build_adjacency(db)
     edges = _bfs(adj, {start}, {goal})
     return path_to_out(db, start, edges)
@@ -111,6 +146,9 @@ def bridge_families(db: Session, start_ids: set[int], goal_ids: set[int]) -> Pat
                 nodes=[MemberBrief.model_validate(member)],
                 hops=0,
                 note="Both families share this member.",
+                relation_en="Same member",
+                relation_te="ఒకే వ్యక్తి",
+                relation_phonetic="Same person",
             )
     adj = build_adjacency(db)
     edges = _bfs(adj, start_ids, goal_ids)

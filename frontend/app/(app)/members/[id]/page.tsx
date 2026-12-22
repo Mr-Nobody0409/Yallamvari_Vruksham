@@ -7,6 +7,7 @@ import {
   api,
   errorText,
   fullName,
+  genderHex,
   type MemberBrief,
   type MemberDetail,
   type Relationship,
@@ -14,7 +15,17 @@ import {
 import { usePrefs } from "@/lib/prefs";
 import { Modal } from "@/components/Modal";
 import { MemberForm } from "@/components/MemberForm";
-import { IconEdit, IconFamily, IconLink, IconRoute, IconUsers } from "@/components/icons";
+import {
+  IconEdit,
+  IconFamily,
+  IconFlag,
+  IconLeaf,
+  IconLink,
+  IconMemorial,
+  IconPin,
+  IconRoute,
+  IconUsers,
+} from "@/components/icons";
 
 export default function MemberDetailPage() {
   const params = useParams<{ id: string }>();
@@ -30,6 +41,9 @@ export default function MemberDetailPage() {
   const [direction, setDirection] = useState<"parent" | "child">("parent");
   const [otherId, setOtherId] = useState("");
   const [intercaste, setIntercaste] = useState(false);
+  const [adopted, setAdopted] = useState(false);
+  const [spouseOrder, setSpouseOrder] = useState("1");
+  const [coParent, setCoParent] = useState("");
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
@@ -56,6 +70,8 @@ export default function MemberDetailPage() {
     return fullName(m);
   };
 
+  const briefOf = (id: number) => allMembers.find((x) => x.id === id);
+
   const intercasteFor = (spouseId: number) =>
     rels.some(
       (r) =>
@@ -64,6 +80,32 @@ export default function MemberDetailPage() {
         ((r.member_a_id === memberId && r.member_b_id === spouseId) ||
           (r.member_b_id === memberId && r.member_a_id === spouseId))
     );
+
+  const spouseRel = (spouseId: number) =>
+    rels.find(
+      (r) =>
+        r.rel_type === "spouse" &&
+        ((r.member_a_id === memberId && r.member_b_id === spouseId) ||
+          (r.member_b_id === memberId && r.member_a_id === spouseId))
+    );
+
+  const spouseOrderOf = (id: number) => spouseRel(id)?.spouse_order ?? 0;
+
+  const orderLabel = (n: number) => {
+    if (!n) return "";
+    return t(member.gender === "female" ? "member.husband_order" : "member.wife_order").replace("{n}", String(n));
+  };
+
+  const childOrderLabel = (childId: number) => {
+    if (member.gender === "female") return "";
+    const rel = rels.find(
+      (r) => r.rel_type === "parent_child" && r.member_a_id === memberId && r.member_b_id === childId
+    );
+    if (!rel?.co_parent_id) return "";
+    const order = spouseOrderOf(rel.co_parent_id);
+    if (!order) return "";
+    return t("member.child_of_wife").replace("{n}", String(order));
+  };
 
   async function addRelationship(e: React.FormEvent) {
     e.preventDefault();
@@ -81,10 +123,16 @@ export default function MemberDetailPage() {
           member_a_id: parentId,
           member_b_id: childId,
           is_intercaste: relType === "spouse" ? intercaste : false,
+          is_adopted: relType === "parent_child" ? adopted : false,
+          spouse_order: relType === "spouse" ? Number(spouseOrder) || 0 : 0,
+          co_parent_id:
+            relType === "parent_child" && direction === "parent" && coParent ? Number(coParent) : null,
         },
       });
       setOtherId("");
       setIntercaste(false);
+      setAdopted(false);
+      setCoParent("");
       load();
     } catch (err) {
       setError(errorText(err));
@@ -103,6 +151,15 @@ export default function MemberDetailPage() {
     }
   }
 
+  async function confirmRelation() {
+    try {
+      await api(`members/${memberId}/confirm`, { method: "POST" });
+      load();
+    } catch (e) {
+      setError(errorText(e));
+    }
+  }
+
   const relationsFor = (otherId: number, type: string) =>
     rels.filter(
       (r) =>
@@ -111,9 +168,18 @@ export default function MemberDetailPage() {
           (r.member_b_id === memberId && r.member_a_id === otherId))
     );
 
+  const genderKey = member.gender || "unknown";
+
+  const sections = [
+    { title: t("member.parents"), list: member.parents, type: "parent_child", icon: <IconUsers size={15} /> },
+    { title: t("member.children"), list: member.children, type: "parent_child", icon: <IconUsers size={15} /> },
+    { title: t("member.siblings"), list: member.siblings, type: "parent_child", icon: <IconUsers size={15} /> },
+    { title: t("member.spouses"), list: member.spouses, type: "spouse", icon: <IconLink size={15} /> },
+  ];
+
   return (
     <div className="space-y-5">
-      <Link href="/members" className="inline-flex items-center gap-1.5 text-xs text-[#8b93a3] transition hover:text-[#e7bb6b]">
+      <Link href="/members" className="inline-flex items-center gap-1.5 text-xs text-[#8b93a3] transition hover:text-[#4ade80]">
         ← {t("common.back")}
       </Link>
 
@@ -121,18 +187,59 @@ export default function MemberDetailPage() {
         <div className="ring-tree pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full opacity-60" />
         <div className="relative flex flex-wrap items-start justify-between gap-4">
           <div className="flex items-start gap-4">
-            <span className="display grid h-16 w-16 shrink-0 place-items-center rounded-full border border-[#e7bb6b]/35 bg-[#e7bb6b]/8 text-2xl text-[#e7bb6b]">
+            <span
+              className="display grid h-16 w-16 shrink-0 place-items-center rounded-full border-2 bg-[#0d1511] text-2xl"
+              style={{ borderColor: genderHex(member.gender), color: genderHex(member.gender) }}
+            >
               {member.name.slice(0, 1).toUpperCase()}
             </span>
             <div>
               <p className="eyebrow">{t("member.title")}</p>
-              <h1 className="display mt-1 text-3xl text-[#f3ecdd]">
+              <h1 className="display mt-1 text-3xl text-[#e9f2ec]">
                 {member.name} {member.surname}
               </h1>
               <p className="mt-1 text-sm text-[#98a0ae]">{member.village || "—"}</p>
+
+              <div className="mt-2.5 flex flex-wrap gap-1.5">
+                <span
+                  className="chip"
+                  style={{ borderColor: `${genderHex(member.gender)}66`, color: genderHex(member.gender) }}
+                >
+                  {t(`gender.${genderKey}`)}
+                </span>
+                <span className={`chip ${member.is_alive ? "border-emerald-400/30 text-emerald-300" : "text-[#9ca3af]"}`}>
+                  {member.is_alive ? <IconLeaf size={12} /> : <IconMemorial size={12} />}
+                  {member.is_alive ? t("member.alive") : t("member.deceased")}
+                </span>
+                {member.is_adopted && (
+                  <span className="chip border-violet-400/30 text-violet-300">{t("member.adopted")}</span>
+                )}
+                {member.relation_unknown && (
+                  <button
+                    type="button"
+                    onClick={confirmRelation}
+                    className="chip border-amber-400/40 text-amber-300 hover:bg-amber-400/10"
+                    title={t("member.confirm_relation")}
+                  >
+                    <IconFlag size={12} />
+                    {t("member.relation_unknown")}
+                  </button>
+                )}
+              </div>
+
+              <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11.5px] text-[#8b93a3]">
+                {member.dob && <span>{t("member.dob")}: {member.dob}</span>}
+                {member.dod && <span>{t("member.dod")}: {member.dod}</span>}
+                {member.married_from && (
+                  <span className="inline-flex items-center gap-1 text-[#8fc9a8]">
+                    <IconPin size={11} /> {t("member.from_place")}: {member.married_from}
+                  </span>
+                )}
+              </div>
+
               <div className="mt-2.5 flex flex-wrap gap-1.5">
                 {member.families.map((f) => (
-                  <Link key={f.id} href={`/families/${f.id}`} className="chip hover:border-[#e7bb6b]/40 hover:text-[#e7bb6b]">
+                  <Link key={f.id} href={`/families/${f.id}`} className="chip hover:border-[#4ade80]/40 hover:text-[#4ade80]">
                     <IconFamily size={12} />
                     {f.name}
                   </Link>
@@ -156,15 +263,21 @@ export default function MemberDetailPage() {
 
       {error && <p className="field-error">{error}</p>}
 
-      <div className="grid gap-4 md:grid-cols-3">
-        {[
-          { title: t("member.parents"), list: member.parents, type: "parent_child", icon: <IconUsers size={15} /> },
-          { title: t("member.children"), list: member.children, type: "parent_child", icon: <IconUsers size={15} /> },
-          { title: t("member.spouses"), list: member.spouses, type: "spouse", icon: <IconLink size={15} /> },
-        ].map((section) => (
+      {member.relation_unknown && (
+        <div className="panel flex flex-wrap items-center gap-3 border-amber-400/25 !bg-amber-400/[0.05]">
+          <IconFlag size={18} className="text-amber-300" />
+          <p className="flex-1 text-sm text-amber-200">{t("member.relation_unknown_hint")}</p>
+          <button type="button" className="btn-outline px-3 py-1.5 text-xs" onClick={confirmRelation}>
+            {t("member.confirm_relation")}
+          </button>
+        </div>
+      )}
+
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        {sections.map((section) => (
           <section key={section.title} className="panel">
-            <h2 className="display mb-3 flex items-center gap-2 text-base text-[#efe7d6]">
-              <span className="text-[#e7bb6b]">{section.icon}</span>
+            <h2 className="display mb-3 flex items-center gap-2 text-base text-[#e6efe9]">
+              <span className="text-[#4ade80]">{section.icon}</span>
               {section.title}
               <span className="text-[11px] font-normal text-[#7f879a]">({section.list.length})</span>
             </h2>
@@ -175,27 +288,44 @@ export default function MemberDetailPage() {
                 {section.list.map((p) => {
                   const linked = relationsFor(p.id, section.type);
                   const flagged = section.type === "spouse" && intercasteFor(p.id);
+                  const order = section.type === "spouse" ? spouseOrderOf(p.id) : 0;
+                  const childOf = section.title === t("member.children") ? childOrderLabel(p.id) : "";
+                  const siblingRole =
+                    section.title === t("member.siblings")
+                      ? t(p.gender === "male" ? "gender.male" : p.gender === "female" ? "gender.female" : "gender.unknown")
+                      : "";
                   return (
-                    <li key={p.id} className="flex items-center justify-between gap-2 rounded-lg px-1 py-1">
-                      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                        <Link href={`/members/${p.id}`} className="truncate text-sm font-medium text-[#e3ded2] hover:text-[#e7bb6b]">
-                          {p.name} {p.surname}
-                        </Link>
-                        {flagged && (
-                          <span className="badge-intercaste" style={{ backgroundColor: intercasteHex }}>
-                            {t("member.intercaste")}
-                          </span>
+                    <li key={p.id} className="rounded-lg px-1 py-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                          <span
+                            className="h-2 w-2 shrink-0 rounded-full"
+                            style={{ backgroundColor: genderHex(p.gender) }}
+                          />
+                          <Link href={`/members/${p.id}`} className="truncate text-sm font-medium text-[#e3ded2] hover:text-[#4ade80]">
+                            {p.name} {p.surname}
+                          </Link>
+                          {flagged && (
+                            <span className="badge-intercaste" style={{ backgroundColor: intercasteHex }}>
+                              {t("member.intercaste")}
+                            </span>
+                          )}
+                        </div>
+                        {linked[0] && (
+                          <button
+                            type="button"
+                            className="text-xs text-[#6f7787] transition hover:text-rose-300"
+                            onClick={() => removeRel(linked[0].id)}
+                            aria-label={t("common.delete")}
+                          >
+                            ✕
+                          </button>
                         )}
                       </div>
-                      {linked[0] && (
-                        <button
-                          type="button"
-                          className="text-xs text-[#6f7787] transition hover:text-rose-300"
-                          onClick={() => removeRel(linked[0].id)}
-                          aria-label={t("common.delete")}
-                        >
-                          ✕
-                        </button>
+                      {(order > 0 || childOf || siblingRole) && (
+                        <p className="mt-0.5 pl-3.5 text-[10.5px] text-[#7f879a]">
+                          {order > 0 ? orderLabel(order) : childOf || siblingRole}
+                        </p>
                       )}
                     </li>
                   );
@@ -207,8 +337,8 @@ export default function MemberDetailPage() {
       </div>
 
       <form onSubmit={addRelationship} className="panel space-y-3">
-        <h2 className="display flex items-center gap-2 text-base text-[#efe7d6]">
-          <IconLink size={15} className="text-[#e7bb6b]" />
+        <h2 className="display flex items-center gap-2 text-base text-[#e6efe9]">
+          <IconLink size={15} className="text-[#4ade80]" />
           {t("member.add_rel")}
         </h2>
         <div className="grid gap-3 sm:grid-cols-3">
@@ -242,6 +372,22 @@ export default function MemberDetailPage() {
               </select>
             </div>
           )}
+          {relType === "spouse" && (
+            <div>
+              <label className="label" htmlFor="rel-order">
+                {t("member.spouses")}
+              </label>
+              <input
+                id="rel-order"
+                type="number"
+                min={0}
+                max={9}
+                className="input"
+                value={spouseOrder}
+                onChange={(e) => setSpouseOrder(e.target.value)}
+              />
+            </div>
+          )}
           <div>
             <label className="label" htmlFor="rel-other">
               {t("member.other")}
@@ -258,25 +404,60 @@ export default function MemberDetailPage() {
             </select>
           </div>
         </div>
-        {relType === "spouse" && (
-          <label className="flex items-center gap-2 text-sm text-[#c3c8d2]">
-            <input
-              type="checkbox"
-              checked={intercaste}
-              onChange={(e) => setIntercaste(e.target.checked)}
-              className="accent-[#e7bb6b]"
-            />
-            {t("member.flagged")}
-          </label>
+
+        {relType === "parent_child" && direction === "parent" && member.spouses.length > 0 && (
+          <div>
+            <label className="label" htmlFor="rel-coparent">
+              {t("member.co_parent")}
+            </label>
+            <select id="rel-coparent" className="input" value={coParent} onChange={(e) => setCoParent(e.target.value)}>
+              <option value="">{t("member.co_parent_none")}</option>
+              {member.spouses.map((s) => {
+                const order = spouseOrderOf(s.id);
+                return (
+                  <option key={s.id} value={s.id}>
+                    {fullName(s)}
+                    {order ? ` · ${orderLabel(order)}` : ""}
+                  </option>
+                );
+              })}
+            </select>
+          </div>
         )}
+
+        <div className="flex flex-wrap gap-4">
+          {relType === "spouse" && (
+            <label className="flex items-center gap-2 text-sm text-[#c3c8d2]">
+              <input
+                type="checkbox"
+                checked={intercaste}
+                onChange={(e) => setIntercaste(e.target.checked)}
+                className="accent-[#4ade80]"
+              />
+              {t("member.flagged")}
+            </label>
+          )}
+          {relType === "parent_child" && (
+            <label className="flex items-center gap-2 text-sm text-[#c3c8d2]">
+              <input
+                type="checkbox"
+                checked={adopted}
+                onChange={(e) => setAdopted(e.target.checked)}
+                className="accent-[#4ade80]"
+              />
+              {t("member.adopted")}
+            </label>
+          )}
+        </div>
+
         <button type="submit" className="btn-primary" disabled={busy || !otherId}>
           {t("common.add")}
         </button>
       </form>
 
       <div className="panel">
-        <h2 className="display mb-2 flex items-center gap-2 text-base text-[#efe7d6]">
-          <IconRoute size={15} className="text-[#e7bb6b]" />
+        <h2 className="display mb-2 flex items-center gap-2 text-base text-[#e6efe9]">
+          <IconRoute size={15} className="text-[#4ade80]" />
           {t("nav.relationships")}
         </h2>
         {rels.length === 0 ? (
@@ -285,18 +466,26 @@ export default function MemberDetailPage() {
           <ul className="divide-y divide-white/6 text-sm">
             {rels.map((r) => {
               const other = r.member_a_id === memberId ? r.member_b_id : r.member_a_id;
+              const otherPerson = briefOf(other);
               const isParentLink = r.rel_type === "parent_child" && r.member_b_id === memberId;
+              const role =
+                r.rel_type === "spouse"
+                  ? t("rel.spouse_of")
+                  : isParentLink
+                    ? t("member.is_parent")
+                    : t("member.is_child");
               return (
                 <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
                   <span className="flex flex-wrap items-center gap-2">
                     <span className="font-medium text-[#e3ded2]">{nameOf(other)}</span>
-                    <span className="text-[11px] text-[#7f879a]">
-                      {r.rel_type === "spouse"
-                        ? t("rel.spouse_of")
-                        : isParentLink
-                          ? t("member.is_parent")
-                          : t("member.is_child")}
-                    </span>
+                    <span className="text-[11px] text-[#7f879a]">{role}</span>
+                    {r.rel_type === "parent_child" && otherPerson && (
+                      <span className="text-[10.5px] text-[#6f7787]">
+                        {t(`gender.${otherPerson.gender || "unknown"}`)}
+                      </span>
+                    )}
+                    {r.is_adopted && <span className="chip border-violet-400/30 text-violet-300">{t("member.adopted")}</span>}
+                    {r.spouse_order > 0 && <span className="chip">{r.spouse_order}</span>}
                     {r.is_intercaste && (
                       <span className="badge-intercaste" style={{ backgroundColor: intercasteHex }}>
                         {t("member.intercaste")}

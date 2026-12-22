@@ -6,7 +6,7 @@ import { api, errorText, type Family, type TreeData } from "@/lib/api";
 import { usePrefs } from "@/lib/prefs";
 import { TreeCanvas } from "@/components/TreeCanvas";
 import { StarButton } from "@/components/StarButton";
-import { IconTree } from "@/components/icons";
+import { IconTree, TreeMark } from "@/components/icons";
 
 export default function TreePage() {
   const { t, intercasteHex } = usePrefs();
@@ -54,8 +54,11 @@ export default function TreePage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="eyebrow">{t("nav.tree")}</p>
-          <h1 className="display mt-1 text-3xl text-[#f3ecdd]">{t("tree.title")}</h1>
+          <p className="eyebrow flex items-center gap-1.5">
+            <TreeMark size={13} />
+            {t("nav.tree")}
+          </p>
+          <h1 className="display mt-1 text-3xl text-[#e9f2ec]">{t("tree.title")}</h1>
           <p className="mt-1 text-sm text-[#8b93a3]">{t("tree.back_links")}</p>
         </div>
         <div className="flex items-center gap-2">
@@ -86,8 +89,8 @@ export default function TreePage() {
             <button
               key={f.id}
               type="button"
-              className={`chip hover:border-[#e7bb6b]/40 hover:text-[#e7bb6b] ${
-                familyId === f.id ? "border-[#e7bb6b]/50 text-[#e7bb6b]" : ""
+              className={`chip hover:border-[#4ade80]/40 hover:text-[#4ade80] ${
+                familyId === f.id ? "border-[#4ade80]/50 text-[#4ade80]" : ""
               }`}
               onClick={() => setFamilyId(f.id)}
             >
@@ -119,7 +122,7 @@ export default function TreePage() {
             </span>
             <span className="flex items-center gap-2">
               <svg width="30" height="10">
-                <line x1="1" y1="5" x2="29" y2="5" stroke="#5eead4" strokeWidth="2" />
+                <line x1="1" y1="5" x2="29" y2="5" stroke="#86efac" strokeWidth="2" />
               </svg>
               {t("tree.legend_spouse")}
             </span>
@@ -130,8 +133,29 @@ export default function TreePage() {
               {t("tree.legend_intercaste")}
             </span>
             <span className="flex items-center gap-2">
-              <span className="text-[#e7bb6b]">★</span>
+              <span className="text-[#4ade80]">★</span>
               {t("family.root")}
+            </span>
+            <span className="flex items-center gap-2">
+              <span className="h-2.5 w-2.5 rounded-full bg-[#60a5fa]" />
+              <span className="h-2.5 w-2.5 rounded-full bg-[#f9a8d4]" />
+              {t("tree.legend_gender")}
+            </span>
+            <span className="flex items-center gap-2">
+              <span className="text-[#4ade80]">✿</span> {t("tree.legend_alive")}
+            </span>
+            <span className="flex items-center gap-2">
+              <span className="text-[#9ca3af]">†</span> {t("tree.legend_deceased")}
+            </span>
+            <span className="flex items-center gap-2">
+              <svg width="30" height="10">
+                <line x1="1" y1="5" x2="29" y2="5" stroke="#7d9a86" strokeWidth="2" strokeDasharray="5 4" />
+              </svg>
+              {t("member.adopted")}
+            </span>
+            <span className="flex items-center gap-2">
+              <span className="text-[#8fc9a8]">⌂</span>
+              {t("member.from_place")}
             </span>
           </div>
           <p className="text-xs text-[#6f7787]">{t("tree.hint")}</p>

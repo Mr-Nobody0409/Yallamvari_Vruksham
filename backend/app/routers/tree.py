@@ -1,5 +1,7 @@
+from collections import deque
+
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import or_, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..db import get_session
@@ -21,23 +23,27 @@ def family_tree(family_id: int, db: Session = Depends(get_session)):
     if not member_ids:
         return TreeOut(family=FamilyOut.model_validate(family), nodes=[], edges=[])
 
-    # Pull one hop outside the family so marriages into another family stay visible.
-    rels = list(
-        db.scalars(
-            select(Relationship).where(
-                or_(
-                    Relationship.member_a_id.in_(member_ids),
-                    Relationship.member_b_id.in_(member_ids),
-                )
-            )
-        )
-    )
-    visible = set(member_ids)
+    # Walk every verified edge from the family members. This keeps the whole
+    # connected family tree visible, not only the first generation.
+    rels = list(db.scalars(select(Relationship)))
+    touching: dict[int, list[Relationship]] = {}
     for rel in rels:
-        visible.add(rel.member_a_id)
-        visible.add(rel.member_b_id)
+        touching.setdefault(rel.member_a_id, []).append(rel)
+        touching.setdefault(rel.member_b_id, []).append(rel)
+
+    visible = set(member_ids)
+    queue = deque(sorted(member_ids))
+    while queue:
+        current = queue.popleft()
+        for rel in touching.get(current, []):
+            other = rel.member_b_id if rel.member_a_id == current else rel.member_a_id
+            if other not in visible:
+                visible.add(other)
+                queue.append(other)
 
     members = {m.id: m for m in db.scalars(select(Member).where(Member.id.in_(visible)))}
+    rels = [r for r in rels if r.member_a_id in members and r.member_b_id in members]
+
     parents: dict[int, list[int]] = {mid: [] for mid in members}
     children: dict[int, list[int]] = {mid: [] for mid in members}
     for rel in rels:
@@ -63,17 +69,44 @@ def family_tree(family_id: int, db: Session = Depends(get_session)):
     for mid in members:
         resolve(mid, set())
 
+    # A spouse should sit on the same generation as the partner.
+    for _ in range(3):
+        for rel in rels:
+            if rel.rel_type != "spouse":
+                continue
+            a, b = rel.member_a_id, rel.member_b_id
+            ga, gb = generation.get(a, 0), generation.get(b, 0)
+            if ga > gb:
+                generation[b] = ga
+            elif gb > ga:
+                generation[a] = gb
+
     nodes = [
         TreeNode(
-            id=m.id, name=m.name, surname=m.surname, village=m.village,
+            id=m.id,
+            name=m.name,
+            surname=m.surname,
+            village=m.village,
             generation=generation.get(m.id, 0),
+            gender=m.gender,
+            is_alive=m.is_alive,
+            dob=m.dob,
+            dod=m.dod,
+            married_from=m.married_from,
+            relation_unknown=m.relation_unknown,
+            is_adopted=m.is_adopted,
         )
         for m in members.values()
     ]
     edges = [
         TreeEdge(
-            from_id=r.member_a_id, to_id=r.member_b_id,
-            rel_type=r.rel_type, is_intercaste=r.is_intercaste,
+            from_id=r.member_a_id,
+            to_id=r.member_b_id,
+            rel_type=r.rel_type,
+            is_intercaste=r.is_intercaste,
+            is_adopted=r.is_adopted,
+            spouse_order=r.spouse_order,
+            co_parent_id=r.co_parent_id,
         )
         for r in rels
     ]

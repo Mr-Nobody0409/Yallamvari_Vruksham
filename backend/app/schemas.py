@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -14,18 +14,35 @@ class TokenOut(BaseModel):
     token_type: str = "bearer"
 
 
+Gender = Literal["", "male", "female", "other"]
+
+
 class MemberBrief(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: int
     name: str
     surname: str
     village: str
+    gender: str = ""
+    is_alive: bool = True
+    dob: date | None = None
+    dod: date | None = None
+    married_from: str = ""
+    relation_unknown: bool = False
+    is_adopted: bool = False
 
 
 class MemberIn(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     surname: str = Field(default="", max_length=120)
     village: str = Field(default="", max_length=120)
+    gender: Gender = ""
+    is_alive: bool = True
+    dob: date | None = None
+    dod: date | None = None
+    married_from: str = Field(default="", max_length=120)
+    relation_unknown: bool = False
+    is_adopted: bool = False
 
 
 class FamilyIn(BaseModel):
@@ -69,6 +86,7 @@ class MemberDetail(MemberBrief):
     families: list[FamilyOut] = []
     parents: list[MemberBrief] = []
     children: list[MemberBrief] = []
+    siblings: list[MemberBrief] = []
     spouses: list[MemberBrief] = []
 
 
@@ -80,6 +98,9 @@ class RelationshipIn(BaseModel):
     member_a_id: int
     member_b_id: int
     is_intercaste: bool = False
+    is_adopted: bool = False
+    spouse_order: int = 0
+    co_parent_id: int | None = None
 
     @field_validator("member_b_id")
     @classmethod
@@ -96,6 +117,9 @@ class RelationshipOut(BaseModel):
     member_a_id: int
     member_b_id: int
     is_intercaste: bool
+    is_adopted: bool = False
+    spouse_order: int = 0
+    co_parent_id: int | None = None
 
 
 class PathStep(BaseModel):
@@ -105,6 +129,10 @@ class PathStep(BaseModel):
     to_name: str
     rel_type: str
     is_intercaste: bool
+    from_gender: str = ""
+    to_gender: str = ""
+    relation_en: str = ""
+    relation_phonetic: str = ""
 
 
 class PathOut(BaseModel):
@@ -113,6 +141,9 @@ class PathOut(BaseModel):
     steps: list[PathStep] = []
     hops: int = 0
     note: str | None = None
+    relation_en: str = ""
+    relation_te: str = ""
+    relation_phonetic: str = ""
 
 
 class StatsOut(BaseModel):
@@ -129,6 +160,9 @@ class TreeEdge(BaseModel):
     to_id: int
     rel_type: str
     is_intercaste: bool
+    is_adopted: bool = False
+    spouse_order: int = 0
+    co_parent_id: int | None = None
 
 
 class TreeNode(BaseModel):
@@ -137,6 +171,13 @@ class TreeNode(BaseModel):
     surname: str
     village: str
     generation: int
+    gender: str = ""
+    is_alive: bool = True
+    dob: date | None = None
+    dod: date | None = None
+    married_from: str = ""
+    relation_unknown: bool = False
+    is_adopted: bool = False
 
 
 class TreeOut(BaseModel):
@@ -151,3 +192,24 @@ class ImportResult(BaseModel):
     links: int
     relationships: int
     skipped: int
+
+
+class SurnameGroup(BaseModel):
+    surname: str
+    family_count: int = 0
+    member_count: int = 0
+    families: list[FamilyOut] = []
+    members: list[MemberBrief] = []
+
+
+class SurnameLink(BaseModel):
+    a: str
+    b: str
+    found: bool
+    hops: int = 0
+    note: str | None = None
+
+
+class SurnameAnalysis(BaseModel):
+    groups: list[SurnameGroup]
+    links: list[SurnameLink]

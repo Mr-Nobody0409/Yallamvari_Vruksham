@@ -48,7 +48,7 @@ export default function RelationshipsPage() {
     <div className="space-y-5">
       <div>
         <p className="eyebrow">{t("nav.relationships")}</p>
-        <h1 className="display mt-1 text-3xl text-[#f3ecdd]">{t("rel.title")}</h1>
+        <h1 className="display mt-1 text-3xl text-[#e9f2ec]">{t("rel.title")}</h1>
         <p className="mt-1 text-sm text-[#8b93a3]">{t("rel.subtitle")}</p>
       </div>
 

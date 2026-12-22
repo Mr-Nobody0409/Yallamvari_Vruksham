@@ -1,7 +1,8 @@
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
 from sqlalchemy import (
     Boolean,
+    Date,
     DateTime,
     ForeignKey,
     Integer,
@@ -67,6 +68,13 @@ class Member(Base):
     name: Mapped[str] = mapped_column(String(120), index=True)
     surname: Mapped[str] = mapped_column(String(120), index=True, default="")
     village: Mapped[str] = mapped_column(String(120), index=True, default="")
+    gender: Mapped[str] = mapped_column(String(12), default="")
+    is_alive: Mapped[bool] = mapped_column(Boolean, default=True)
+    dob: Mapped[date | None] = mapped_column(Date, nullable=True)
+    dod: Mapped[date | None] = mapped_column(Date, nullable=True)
+    married_from: Mapped[str] = mapped_column(String(120), default="")
+    relation_unknown: Mapped[bool] = mapped_column(Boolean, default=False)
+    is_adopted: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     links: Mapped[list["FamilyMember"]] = relationship(
@@ -90,7 +98,12 @@ class FamilyMember(Base):
 
 class Relationship(Base):
     """parent_child: member_a is the parent, member_b is the child.
-    spouse: undirected edge, optional is_intercaste flag."""
+    spouse: undirected edge, optional is_intercaste flag.
+
+    spouse_order says which wife or husband this is (1, 2, 3...).
+    co_parent_id on a parent_child edge names the other parent, so a
+    child can be shown as the child of the first or second wife.
+    """
 
     __tablename__ = "relationships"
     __table_args__ = (
@@ -106,4 +119,7 @@ class Relationship(Base):
         ForeignKey("members.id", ondelete="CASCADE"), index=True
     )
     is_intercaste: Mapped[bool] = mapped_column(Boolean, default=False)
+    is_adopted: Mapped[bool] = mapped_column(Boolean, default=False)
+    spouse_order: Mapped[int] = mapped_column(Integer, default=0)
+    co_parent_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

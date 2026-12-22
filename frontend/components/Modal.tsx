@@ -20,7 +20,7 @@ export function Modal({
     >
       <div className="pop w-full max-w-lg overflow-hidden rounded-2xl border border-white/10 bg-[#0e1118] shadow-2xl">
         <div className="flex items-center justify-between border-b border-white/8 px-5 py-3.5">
-          <h2 className="display text-lg text-[#f0e6d2]">{title}</h2>
+          <h2 className="display text-lg text-[#e8f5ec]">{title}</h2>
           <button
             type="button"
             className="grid h-8 w-8 place-items-center rounded-lg text-[#8b93a3] transition hover:bg-white/5 hover:text-[#eae6dc]"

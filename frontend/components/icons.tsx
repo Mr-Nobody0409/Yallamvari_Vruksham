@@ -220,3 +220,59 @@ export function IconArrowUpRight({ size = 18, className }: IconProps) {
     </svg>
   );
 }
+
+export function TreeMark({ size = 22, className }: IconProps) {
+  return (
+    <svg {...base(size, className)} strokeWidth={1.5}>
+      <path d="M12 21v-6.5" />
+      <path d="M12 14.5 8.5 12M12 16l3.4-2.4M12 11.5V7" />
+      <circle cx="8.2" cy="9.6" r="2.4" />
+      <circle cx="15.6" cy="9.8" r="2.4" />
+      <circle cx="12" cy="5.4" r="2.6" />
+    </svg>
+  );
+}
+
+export function IconLeaf({ size = 14, className }: IconProps) {
+  return (
+    <svg {...base(size, className)}>
+      <path d="M5 19c0-7 5-12 14-12 0 8-5 12-12 12H5Z" />
+      <path d="M5 19c3-4 6-6 10-7.5" />
+    </svg>
+  );
+}
+
+export function IconMemorial({ size = 14, className }: IconProps) {
+  return (
+    <svg {...base(size, className)}>
+      <path d="M12 3v9" />
+      <path d="M9.5 6.5C9.5 4.6 10.6 3 12 3s2.5 1.6 2.5 3.5S13.4 11 12 11 9.5 8.4 9.5 6.5Z" />
+      <path d="M7 21h10M9 21v-3.5A3 3 0 0 1 12 14a3 3 0 0 1 3 3.5V21" />
+    </svg>
+  );
+}
+
+export function IconFlag({ size = 14, className }: IconProps) {
+  return (
+    <svg {...base(size, className)}>
+      <path d="M6 21V4h11l-2 4 2 4H6" />
+    </svg>
+  );
+}
+
+export function IconPin({ size = 14, className }: IconProps) {
+  return (
+    <svg {...base(size, className)}>
+      <path d="M12 21s6-5.3 6-11a6 6 0 0 0-12 0c0 5.7 6 11 6 11Z" />
+      <circle cx="12" cy="10" r="2.2" />
+    </svg>
+  );
+}
+
+export function IconHeart({ size = 14, className }: IconProps) {
+  return (
+    <svg {...base(size, className)}>
+      <path d="M12 20s-7-4.4-7-9.4A3.9 3.9 0 0 1 12 8a3.9 3.9 0 0 1 7 2.6C19 15.6 12 20 12 20Z" />
+    </svg>
+  );
+}

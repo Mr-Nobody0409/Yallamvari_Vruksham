@@ -1,13 +1,17 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { TreeData } from "@/lib/api";
+import { genderHex, type TreeData } from "@/lib/api";
+import { usePrefs } from "@/lib/prefs";
 
-const NODE_W = 176;
-const NODE_H = 64;
-const GAP_X = 36;
-const GAP_Y = 110;
-const PAD = 50;
+const NODE_W = 168;
+const NODE_H = 148;
+const GAP_X = 34;
+const GAP_Y = 104;
+const PAD = 56;
+const R = 30;
+const CX = NODE_W / 2;
+const CY = 38;
 
 type View = { tx: number; ty: number; scale: number };
 
@@ -20,6 +24,7 @@ export function TreeCanvas({
   intercasteHex: string;
   onPick: (id: number) => void;
 }) {
+  const { t } = usePrefs();
   const [view, setView] = useState<View>({ tx: 0, ty: 0, scale: 1 });
   const wrapRef = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; y: number; tx: number; ty: number; moved: number } | null>(null);
@@ -66,20 +71,28 @@ export function TreeCanvas({
   const zoom = (factor: number) =>
     setView((v) => ({ ...v, scale: Math.min(2.5, Math.max(0.3, v.scale * factor)) }));
 
+  const partnerOrder = (rel: TreeData["edges"][number]) => {
+    const a = data.nodes.find((n) => n.id === rel.from_id);
+    const female = a ? a.gender === "female" : false;
+    const n = rel.spouse_order || 0;
+    if (!n) return "";
+    return female ? `H${n}` : `W${n}`;
+  };
+
   return (
-    <div className="relative overflow-hidden rounded-2xl border border-white/10 bg-[#0b0e14]/80 shadow-2xl">
-      <div className="absolute right-3 top-3 z-10 flex gap-1 rounded-xl border border-white/10 bg-[#0b0e14]/90 p-1 backdrop-blur">
-        <button type="button" className="btn-ghost px-2.5 text-[#a1a8b5]" onClick={() => zoom(1.2)} aria-label="Zoom in">
+    <div className="relative overflow-hidden rounded-2xl border border-white/10 bg-[#08100b]/85 shadow-2xl">
+      <div className="absolute right-3 top-3 z-10 flex gap-1 rounded-xl border border-white/10 bg-[#08100b]/90 p-1 backdrop-blur">
+        <button type="button" className="btn-ghost px-2.5 text-[#a1a8b5]" onClick={() => zoom(1.2)} aria-label={t("tree.zoom_in")}>
           +
         </button>
-        <button type="button" className="btn-ghost px-2.5 text-[#a1a8b5]" onClick={() => zoom(0.8)} aria-label="Zoom out">
+        <button type="button" className="btn-ghost px-2.5 text-[#a1a8b5]" onClick={() => zoom(0.8)} aria-label={t("tree.zoom_out")}>
           −
         </button>
         <button
           type="button"
           className="btn-ghost px-2 text-xs text-[#a1a8b5]"
           onClick={() => setView({ tx: 0, ty: 0, scale: 1 })}
-          aria-label="Reset view"
+          aria-label={t("tree.reset")}
         >
           ⟳
         </button>
@@ -89,17 +102,11 @@ export function TreeCanvas({
         className="cursor-grab touch-none select-none active:cursor-grabbing"
         style={{
           backgroundImage:
-            "radial-gradient(circle, rgba(255,255,255,0.10) 1px, transparent 1px)",
-          backgroundSize: "22px 22px",
+            "radial-gradient(circle, rgba(74,222,128,0.10) 1px, transparent 1px)",
+          backgroundSize: "24px 24px",
         }}
         onPointerDown={(e) => {
-          drag.current = {
-            x: e.clientX,
-            y: e.clientY,
-            tx: view.tx,
-            ty: view.ty,
-            moved: 0,
-          };
+          drag.current = { x: e.clientX, y: e.clientY, tx: view.tx, ty: view.ty, moved: 0 };
           (e.target as Element).setPointerCapture?.(e.pointerId);
         }}
         onPointerMove={(e) => {
@@ -121,7 +128,7 @@ export function TreeCanvas({
         <svg
           width="100%"
           viewBox={`0 0 ${layout.canvasW} ${layout.canvasH}`}
-          style={{ height: Math.min(680, Math.max(420, layout.canvasH)) }}
+          style={{ height: Math.min(720, Math.max(440, layout.canvasH)) }}
           role="img"
           aria-label="Family tree"
         >
@@ -131,38 +138,45 @@ export function TreeCanvas({
               const b = layout.pos.get(edge.to_id);
               if (!a || !b) return null;
               if (edge.rel_type === "parent_child") {
-                const x1 = a.x + NODE_W / 2;
-                const y1 = a.y + NODE_H;
-                const x2 = b.x + NODE_W / 2;
-                const y2 = b.y;
+                const x1 = a.x + CX;
+                const y1 = a.y + CY + R;
+                const x2 = b.x + CX;
+                const y2 = b.y + CY - R;
                 return (
                   <path
                     key={`pc-${idx}`}
                     d={`M ${x1} ${y1} C ${x1} ${y1 + 46}, ${x2} ${y2 - 46}, ${x2} ${y2}`}
                     fill="none"
-                    stroke="#6f7a8d"
+                    stroke="#7d9a86"
                     strokeWidth={1.8}
+                    strokeDasharray={edge.is_adopted ? "6 5" : undefined}
                   />
                 );
               }
               const left = a.x <= b.x ? a : b;
               const right = a.x <= b.x ? b : a;
-              const x1 = left.x + NODE_W;
-              const y1 = left.y + NODE_H / 2;
-              const x2 = right.x;
-              const y2 = right.y + NODE_H / 2;
-              const color = edge.is_intercaste ? intercasteHex : "#5eead4";
+              const x1 = left.x + CX + R;
+              const y1 = left.y + CY;
+              const x2 = right.x + CX - R;
+              const y2 = right.y + CY;
+              const color = edge.is_intercaste ? intercasteHex : "#4ade80";
               const midX = (x1 + x2) / 2;
+              const label = partnerOrder(edge);
               return (
                 <g key={`sp-${idx}`}>
                   <path
                     d={`M ${x1} ${y1} C ${x1 + 30} ${y1}, ${x2 - 30} ${y2}, ${x2} ${y2}`}
                     fill="none"
                     stroke={color}
-                    strokeWidth={edge.is_intercaste ? 3.5 : 2}
+                    strokeWidth={edge.is_intercaste ? 3 : 2}
                     strokeDasharray={edge.is_intercaste ? "8 5" : undefined}
                   />
                   <circle cx={midX} cy={(y1 + y2) / 2} r={edge.is_intercaste ? 5 : 3} fill={color} />
+                  {label && (
+                    <text x={midX} y={(y1 + y2) / 2 - 9} fontSize={10} fill={color} textAnchor="middle">
+                      {label}
+                    </text>
+                  )}
                 </g>
               );
             })}
@@ -171,6 +185,7 @@ export function TreeCanvas({
               const p = layout.pos.get(node.id);
               if (!p) return null;
               const isRoot = data.family.root_member_id === node.id;
+              const tone = genderHex(node.gender);
               return (
                 <g
                   key={node.id}
@@ -181,25 +196,54 @@ export function TreeCanvas({
                     lastMoved.current = 0;
                   }}
                 >
-                  <rect
-                    width={NODE_W}
-                    height={NODE_H}
-                    rx={12}
-                    fill={isRoot ? "#1d1a12" : "#12161f"}
-                    stroke={isRoot ? "#e7bb6b" : "rgba(255,255,255,0.16)"}
-                    strokeWidth={isRoot ? 2 : 1.2}
+                  {isRoot && (
+                    <circle cx={CX} cy={CY} r={R + 4} fill="none" stroke="#4ade80" strokeWidth={1.4} strokeDasharray="3 4" />
+                  )}
+                  <circle
+                    cx={CX}
+                    cy={CY}
+                    r={R}
+                    fill={node.is_alive ? "#0e1a12" : "#121416"}
+                    stroke={tone}
+                    strokeWidth={3}
+                    opacity={node.is_alive ? 1 : 0.8}
                   />
-                  <rect x={12} y={12} width={2} height={NODE_H - 24} rx={1} fill={isRoot ? "#e7bb6b" : "rgba(231,187,107,0.35)"} />
-                  <text x={22} y={27} fontSize={13} fontWeight={600} fill="#efe7d6">
-                    {node.name.length > 16 ? node.name.slice(0, 15) + "…" : node.name}
+                  <text x={CX} y={CY + 5} fontSize={17} fontWeight={600} fill={tone} textAnchor="middle">
+                    {node.name.slice(0, 1).toUpperCase()}
                   </text>
-                  <text x={22} y={44} fontSize={10.5} fill="#98a0ae">
-                    {[node.surname, node.village].filter(Boolean).join(" · ").slice(0, 22) || "—"}
+                  <text
+                    x={CX + R - 3}
+                    y={CY - R + 9}
+                    fontSize={13}
+                    fill={node.is_alive ? "#4ade80" : "#9ca3af"}
+                    textAnchor="middle"
+                  >
+                    {node.is_alive ? "✿" : "†"}
                   </text>
-                  <text x={22} y={57} fontSize={8.5} fill="#6f7787" letterSpacing={1}>
+                  {node.relation_unknown && (
+                    <text x={CX - R + 1} y={CY - R + 10} fontSize={12} fill="#fbbf24" textAnchor="middle">
+                      ⚑
+                    </text>
+                  )}
+                  <text x={CX} y={84} fontSize={12.5} fontWeight={600} fill="#e8f5ec" textAnchor="middle">
+                    {node.name.length > 18 ? node.name.slice(0, 17) + "…" : node.name}
+                  </text>
+                  <text x={CX} y={99} fontSize={10} fill="#98a0ae" textAnchor="middle">
+                    {[node.surname, node.village].filter(Boolean).join(" · ").slice(0, 24) || "—"}
+                  </text>
+                  {node.married_from && (
+                    <text x={CX} y={113} fontSize={9.5} fill="#8fc9a8" textAnchor="middle">
+                      ⌂ {node.married_from.slice(0, 22)}
+                    </text>
+                  )}
+                  <text x={CX} y={127} fontSize={8} fill="#6f8a78" letterSpacing={1} textAnchor="middle">
                     GEN {node.generation + 1}
                   </text>
-                  {isRoot && <text x={NODE_W - 22} y={24} fontSize={13} fill="#e7bb6b">★</text>}
+                  {node.is_adopted && (
+                    <text x={CX} y={140} fontSize={8.5} fill="#c4b5fd" textAnchor="middle">
+                      {t("member.adopted")}
+                    </text>
+                  )}
                 </g>
               );
             })}

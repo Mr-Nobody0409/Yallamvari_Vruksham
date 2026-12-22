@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { api, errorText, fullName, type FamilyDetail, type MemberBrief, type MemberDetail } from "@/lib/api";
+import { api, errorText, fullName, genderHex, type FamilyDetail, type MemberBrief, type MemberDetail } from "@/lib/api";
 import { usePrefs } from "@/lib/prefs";
 import { StarButton } from "@/components/StarButton";
 import { Modal } from "@/components/Modal";
@@ -14,9 +14,14 @@ import {
   IconEdit,
   IconLink,
   IconPlus,
+  IconFlag,
+  IconLeaf,
+  IconMemorial,
+  IconPin,
   IconTrash,
   IconTree,
   IconUsers,
+  TreeMark,
 } from "@/components/icons";
 
 export default function FamilyDetailPage() {
@@ -93,21 +98,22 @@ export default function FamilyDetailPage() {
 
   return (
     <div className="space-y-5">
-      <Link href="/families" className="inline-flex items-center gap-1.5 text-xs text-[#8b93a3] transition hover:text-[#e7bb6b]">
+      <Link href="/families" className="inline-flex items-center gap-1.5 text-xs text-[#8b93a3] transition hover:text-[#4ade80]">
         ← {t("common.back")}
       </Link>
 
       <div className="panel rise relative overflow-hidden">
         <div className="ring-tree pointer-events-none absolute -right-20 -top-24 h-80 w-80 rounded-full opacity-60" />
+        <TreeMark size={120} className="pointer-events-none absolute -bottom-5 right-8 text-[#4ade80]/10" />
         <div className="relative flex flex-wrap items-start justify-between gap-4">
           <div className="flex items-start gap-4">
-            <span className="display grid h-16 w-16 shrink-0 place-items-center rounded-full border border-[#e7bb6b]/35 bg-[#e7bb6b]/8 text-2xl text-[#e7bb6b]">
+            <span className="display grid h-16 w-16 shrink-0 place-items-center rounded-full border border-[#4ade80]/35 bg-[#4ade80]/8 text-2xl text-[#4ade80]">
               {family.name.slice(0, 1).toUpperCase()}
             </span>
             <div>
               <p className="eyebrow">{t("family.title")}</p>
               <div className="mt-1 flex items-center gap-2">
-                <h1 className="display text-3xl text-[#f3ecdd]">{family.name}</h1>
+                <h1 className="display text-3xl text-[#e9f2ec]">{family.name}</h1>
                 <StarButton active={family.is_favorite} onClick={toggleFavorite} label={t("common.favorite")} size={22} />
               </div>
               <p className="mt-1 text-sm text-[#98a0ae]">
@@ -115,7 +121,7 @@ export default function FamilyDetailPage() {
               </p>
               <p className="mt-1.5 text-xs text-[#8b93a3]">
                 {t("family.root")}:{" "}
-                <span className="font-medium text-[#e7bb6b]">{root ? fullName(root) : t("family.no_root")}</span>
+                <span className="font-medium text-[#4ade80]">{root ? fullName(root) : t("family.no_root")}</span>
               </p>
             </div>
           </div>
@@ -145,8 +151,8 @@ export default function FamilyDetailPage() {
 
       <div className="panel">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="display flex items-center gap-2 text-lg text-[#efe7d6]">
-            <IconUsers size={17} className="text-[#e7bb6b]" />
+          <h2 className="display flex items-center gap-2 text-lg text-[#e6efe9]">
+            <IconUsers size={17} className="text-[#4ade80]" />
             {t("common.members")}
             <span className="text-xs font-normal text-[#7f879a]">({family.member_count})</span>
           </h2>
@@ -165,18 +171,28 @@ export default function FamilyDetailPage() {
             {family.members.map((m) => (
               <li
                 key={m.id}
-                className="flex items-center gap-3 rounded-xl border border-white/8 bg-white/[0.02] px-3 py-2.5 transition hover:border-[#e7bb6b]/30"
+                className="flex items-center gap-3 rounded-xl border border-white/8 bg-white/[0.02] px-3 py-2.5 transition hover:border-[#4ade80]/30"
               >
-                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-white/10 bg-white/[0.04] text-xs font-semibold text-[#cfae72]">
+                <span
+                  className="grid h-9 w-9 shrink-0 place-items-center rounded-full border-2 bg-[#0d1511] text-xs font-semibold"
+                  style={{ borderColor: genderHex(m.gender), color: genderHex(m.gender) }}
+                >
                   {m.name.slice(0, 1).toUpperCase()}
                 </span>
                 <div className="min-w-0 flex-1">
-                  <Link href={`/members/${m.id}`} className="block truncate text-sm font-medium text-[#e3ded2] hover:text-[#e7bb6b]">
+                  <Link href={`/members/${m.id}`} className="flex items-center gap-1.5 truncate text-sm font-medium text-[#e3ded2] hover:text-[#4ade80]">
                     {fullName(m)}
+                    {m.is_alive ? <IconLeaf size={11} className="text-[#4ade80]" /> : <IconMemorial size={11} className="text-[#9ca3af]" />}
+                    {m.relation_unknown && <IconFlag size={11} className="text-amber-300" />}
                   </Link>
-                  <p className="truncate text-[11px] text-[#7f879a]">
-                    {m.id === family.root_member_id && <span className="text-[#e7bb6b]">★ {t("family.root")} · </span>}
-                    {m.village || "—"}
+                  <p className="flex flex-wrap items-center gap-x-2 truncate text-[11px] text-[#7f879a]">
+                    {m.id === family.root_member_id && <span className="text-[#4ade80]">★ {t("family.root")}</span>}
+                    <span>{m.village || "—"}</span>
+                    {m.married_from && (
+                      <span className="inline-flex items-center gap-1 text-[#8fc9a8]">
+                        <IconPin size={10} /> {m.married_from}
+                      </span>
+                    )}
                   </p>
                 </div>
                 <button

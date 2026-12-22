@@ -3,8 +3,13 @@
 Single-owner, private family tree site. No registration, no public pages.
 Next.js frontend + FastAPI backend + PostgreSQL.
 
-UI: dark heritage theme, gold accents, collapsible sidebar (all sections), top-bar
-command search (Ctrl/⌘ K), and a photo gallery for every family.
+UI: green and black heritage theme, small tree marks in a few key places,
+collapsible sidebar (all sections), owner menu at the top right, top-bar command
+search (Ctrl/⌘ K), and a photo gallery for every family.
+
+People fields: gender (blue / pink), alive or deceased with birth and death
+dates, married-from village for women who married in, adopted flag, and a
+"relation not confirmed" flag that can be cleared later.
 
 ## Live site
 
@@ -40,14 +45,16 @@ users(id, username UNIQUE, password_hash, created_at)
 families(id, name, surname, village, root_member_id → members.id,
          is_favorite bool, created_at)
 
-members(id, name, surname, village, created_at)          -- one row per person
+members(id, name, surname, village, gender, is_alive, dob, dod,
+        married_from, relation_unknown, is_adopted, created_at)  -- one row per person
 
 family_members(family_id → families.id, member_id → members.id,
                PRIMARY KEY(family_id, member_id))         -- many-to-many, dedup identity
 
 relationships(id, rel_type 'parent_child' | 'spouse',
               member_a_id → members.id, member_b_id → members.id,
-              is_intercaste bool, created_at,
+              is_intercaste bool, is_adopted bool, spouse_order int,
+              co_parent_id → members.id, created_at,
               UNIQUE(rel_type, member_a_id, member_b_id))
 
 family_photos(id, family_id → families.id, caption, mime, data TEXT,
@@ -55,11 +62,12 @@ family_photos(id, family_id → families.id, caption, mime, data TEXT,
 ```
 
 - `parent_child`: `member_a` is the parent, `member_b` is the child (directed).
-- `spouse`: undirected edge. `is_intercaste` colors the edge amber/purple and adds a badge.
+- `spouse`: undirected edge. `is_intercaste` colors the edge amber/purple and adds a badge. `spouse_order` marks the first, second or later wife or husband.
+- `co_parent_id` on a parent-child edge records which wife or husband is the other parent, so a child can be shown as the child of the first or second wife.
 - Deleting a member or family cascades to links and relationships. Deleting a member clears `root_member_id`.
 - Photos live in the database as base64 (JPG/PNG/WebP/GIF, 6 MB max). No external storage service is needed, and photos are included in the JSON backup.
 
-Tables are created at startup by `backend/app/init_db.py` (`create_all`, idempotent), which also syncs the owner account from env.
+Tables are created at startup by `backend/app/init_db.py` (`create_all`, idempotent). It also adds any missing columns with `ALTER TABLE ... ADD COLUMN` (safe to run again on the live database) and syncs the owner account from env.
 
 ## Verified path logic (BFS)
 
@@ -68,13 +76,15 @@ Tables are created at startup by `backend/app/init_db.py` (`create_all`, idempot
 1. Load all relationship rows into an undirected adjacency list: `a→b`, `b→a`.
 2. BFS from the start member to the target member. First time the queue reaches the target, walk back through `prev` to get the edge sequence.
 3. Return the ordered people plus one step per edge, with `is_intercaste` copied from the database row. No inference, no guessed links.
-4. Family connection: BFS from all members of family A at once to any member of family B. Shared members return a zero-step link.
+4. Turn the direction list into an Andhra-style Telugu relation name (`backend/app/kinship.py`), for example Naanna, Amma, Baava, Maradalu or Menalludu, and show both the Telugu script and the phonetic spelling.
+5. Family connection: BFS from all members of family A at once to any member of family B. Shared members return a zero-step link.
+6. Surname analysis: group families and members by the surnames you type, then run the same BFS between each pair of groups.
 
 Complexity: O(V + E) per query.
 
 ## Tree layout
 
-`GET /api/tree/family/{id}` returns the family members plus spouses one hop outside the family. Generations come from parent links (roots = 0, child = deepest parent + 1, cycle-safe). The frontend lays out one row per generation, draws parent-child curves and marriage connectors, and supports drag-pan, wheel/button zoom, and click-to-profile.
+`GET /api/tree/family/{id}` walks every verified edge from the family members, so the whole connected tree stays visible, not only the first generation. Generations come from parent links (roots = 0, child = deepest parent + 1, cycle-safe); spouses sit on the partner's row. The frontend draws circles coloured by gender, marks alive or deceased, shows the married-from place and the adopted flag, labels the 1st or 2nd wife on the marriage link, and supports drag-pan, wheel/button zoom, and click-to-profile.
 
 ## Repo tree
 
@@ -109,8 +119,10 @@ render.yaml  docker-compose.yml  .env.example  README.md
 | GET/POST | `/api/members` | list (q, family_id) / create |
 | GET/PATCH/DELETE | `/api/members/{id}` | detail with parents, children, spouses, families |
 | GET/POST/DELETE | `/api/relationships[/{id}]` | list (member_id) / create / delete |
-| GET | `/api/relationships/path?from=&to=` | shortest verified path |
+| GET | `/api/relationships/path?from=&to=` | shortest verified path with Telugu relation name |
 | GET | `/api/relationships/connections?family_a=&family_b=` | shortest cross-family path |
+| GET | `/api/relationships/surname-analysis?names=` | split families by surname and bridge the groups |
+| POST | `/api/members/{id}/confirm` | clear the "relation not confirmed" flag |
 | GET | `/api/search?q=&favorite=` | global search |
 | GET | `/api/stats` | dashboard counts, favorites, recent |
 | GET | `/api/tree/family/{id}` | generations + edges |

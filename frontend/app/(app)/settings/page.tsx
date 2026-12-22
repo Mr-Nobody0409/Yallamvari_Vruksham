@@ -20,14 +20,14 @@ export default function SettingsPage() {
     <div className="space-y-5">
       <div>
         <p className="eyebrow">{t("nav.settings")}</p>
-        <h1 className="display mt-1 text-3xl text-[#f3ecdd]">{t("settings.title")}</h1>
+        <h1 className="display mt-1 text-3xl text-[#e9f2ec]">{t("settings.title")}</h1>
         <p className="mt-1 text-sm text-[#8b93a3]">{t("settings.subtitle")}</p>
       </div>
 
       {error && <p className="field-error">{error}</p>}
 
       <section className="panel">
-        <h2 className="display mb-3 text-lg text-[#efe7d6]">{t("settings.language")}</h2>
+        <h2 className="display mb-3 text-lg text-[#e6efe9]">{t("settings.language")}</h2>
         <div className="flex gap-2">
           <button type="button" onClick={() => setLang("en")} className={lang === "en" ? "btn-primary" : "btn-outline"}>
             {t("settings.english")}
@@ -39,7 +39,7 @@ export default function SettingsPage() {
       </section>
 
       <section className="panel">
-        <h2 className="display mb-3 text-lg text-[#efe7d6]">{t("settings.color")}</h2>
+        <h2 className="display mb-3 text-lg text-[#e6efe9]">{t("settings.color")}</h2>
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
@@ -65,7 +65,7 @@ export default function SettingsPage() {
       </section>
 
       <section className="panel flex items-center gap-3">
-        <span className="grid h-10 w-10 place-items-center rounded-full border border-[#e7bb6b]/30 bg-[#e7bb6b]/10 text-[#e7bb6b]">
+        <span className="grid h-10 w-10 place-items-center rounded-full border border-[#4ade80]/30 bg-[#4ade80]/10 text-[#4ade80]">
           <IconSettings size={17} />
         </span>
         <div>

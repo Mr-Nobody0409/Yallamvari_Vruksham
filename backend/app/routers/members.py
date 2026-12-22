@@ -30,7 +30,7 @@ def list_members(
     limit: int = 500,
     db: Session = Depends(get_session),
 ):
-    stmt = select(Member).order_by(Member.name).limit(min(limit, 2000))
+    stmt = select(Member).order_by(Member.created_at.asc(), Member.id.asc()).limit(min(limit, 2000))
     if family_id:
         stmt = stmt.join(FamilyMember, FamilyMember.member_id == Member.id).where(
             FamilyMember.family_id == family_id
@@ -82,10 +82,32 @@ def get_member(member_id: int, db: Session = Depends(get_session)):
                 children.append(other)
         else:
             spouses.append(other)
+    parent_ids = [m.id for m in parents]
+    sibling_ids: list[int] = []
+    if parent_ids:
+        for rel in db.scalars(
+            select(Relationship).where(
+                Relationship.rel_type == "parent_child",
+                Relationship.member_a_id.in_(parent_ids),
+            )
+        ):
+            if rel.member_b_id != member_id and rel.member_b_id not in sibling_ids:
+                sibling_ids.append(rel.member_b_id)
+    siblings = [m for m in (db.get(Member, sid) for sid in sibling_ids) if m]
     out.parents = [_brief(m) for m in parents]
     out.children = [_brief(m) for m in children]
+    out.siblings = [_brief(m) for m in siblings]
     out.spouses = [_brief(m) for m in spouses]
     return out
+
+
+@router.post("/{member_id}/confirm", response_model=MemberDetail)
+def confirm_relations(member_id: int, db: Session = Depends(get_session)):
+    """Clear the flag that says a relation is still unknown."""
+    member = _get(db, member_id)
+    member.relation_unknown = False
+    db.commit()
+    return get_member(member_id, db)
 
 
 @router.patch("/{member_id}", response_model=MemberDetail)

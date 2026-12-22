@@ -97,7 +97,7 @@ export function GlobalSearch({ open, onClose }: { open: boolean; onClose: () => 
     >
       <div className="pop w-full max-w-xl overflow-hidden rounded-2xl border border-white/10 bg-[#0d1016]/95 shadow-2xl">
         <div className="flex items-center gap-3 border-b border-white/8 px-4 py-3">
-          <IconSearch size={18} className="text-[#e7bb6b]" />
+          <IconSearch size={18} className="text-[#4ade80]" />
           <input
             ref={inputRef}
             value={q}
@@ -127,10 +127,10 @@ export function GlobalSearch({ open, onClose }: { open: boolean; onClose: () => 
                     onMouseEnter={() => setCursor(i)}
                     onClick={() => go(row.href)}
                     className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition ${
-                      i === cursor ? "bg-[#e7bb6b]/12 text-[#f3e4c6]" : "text-[#d3d7de] hover:bg-white/5"
+                      i === cursor ? "bg-[#4ade80]/12 text-[#f3e4c6]" : "text-[#d3d7de] hover:bg-white/5"
                     }`}
                   >
-                    <span className="grid h-8 w-8 place-items-center rounded-lg border border-white/10 bg-white/5 text-[#e7bb6b]">
+                    <span className="grid h-8 w-8 place-items-center rounded-lg border border-white/10 bg-white/5 text-[#4ade80]">
                       {row.kind === "family" ? <IconFamily size={15} /> : <IconUsers size={15} />}
                     </span>
                     <span className="min-w-0 flex-1">

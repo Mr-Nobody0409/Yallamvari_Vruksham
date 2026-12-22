@@ -62,8 +62,8 @@ export function FamilyPhotos({ familyId, canEdit = true }: { familyId: number; c
   return (
     <section className="panel">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="display flex items-center gap-2 text-lg text-[#efe7d6]">
-          <IconImage size={17} className="text-[#e7bb6b]" />
+        <h2 className="display flex items-center gap-2 text-lg text-[#e6efe9]">
+          <IconImage size={17} className="text-[#4ade80]" />
           {t("photo.title")}
           <span className="text-xs font-normal text-[#7f879a]">({photos.length})</span>
         </h2>
@@ -113,7 +113,7 @@ export function FamilyPhotos({ familyId, canEdit = true }: { familyId: number; c
             type="file"
             accept="image/jpeg,image/png,image/webp,image/gif"
             onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-            className="input file:mr-3 file:cursor-pointer file:rounded-md file:border-0 file:bg-[#e7bb6b]/15 file:px-2.5 file:py-1 file:text-xs file:text-[#e7bb6b]"
+            className="input file:mr-3 file:cursor-pointer file:rounded-md file:border-0 file:bg-[#4ade80]/15 file:px-2.5 file:py-1 file:text-xs file:text-[#4ade80]"
             aria-label={t("photo.add")}
           />
           <input

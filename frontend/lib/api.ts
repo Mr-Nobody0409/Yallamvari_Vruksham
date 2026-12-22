@@ -1,4 +1,29 @@
-export type MemberBrief = { id: number; name: string; surname: string; village: string };
+export type Gender = "" | "male" | "female" | "other";
+export type MemberBrief = {
+  id: number;
+  name: string;
+  surname: string;
+  village: string;
+  gender: Gender;
+  is_alive: boolean;
+  dob: string | null;
+  dod: string | null;
+  married_from: string;
+  relation_unknown: boolean;
+  is_adopted: boolean;
+};
+
+export const GENDER_HEX: Record<Gender | "unknown", string> = {
+  male: "#60a5fa",
+  female: "#f9a8d4",
+  other: "#c4b5fd",
+  "": "#94a3b8",
+  unknown: "#94a3b8",
+};
+
+export function genderHex(gender?: Gender | null): string {
+  return GENDER_HEX[(gender || "unknown") as Gender | "unknown"] ?? GENDER_HEX.unknown;
+}
 export type Family = {
   id: number;
   name: string;
@@ -14,6 +39,7 @@ export type MemberDetail = MemberBrief & {
   families: Family[];
   parents: MemberBrief[];
   children: MemberBrief[];
+  siblings: MemberBrief[];
   spouses: MemberBrief[];
 };
 export type FamilyPhoto = {
@@ -34,6 +60,9 @@ export type Relationship = {
   member_a_id: number;
   member_b_id: number;
   is_intercaste: boolean;
+  is_adopted: boolean;
+  spouse_order: number;
+  co_parent_id: number | null;
 };
 export type PathStep = {
   from_id: number;
@@ -42,6 +71,10 @@ export type PathStep = {
   to_name: string;
   rel_type: string;
   is_intercaste: boolean;
+  from_gender: Gender;
+  to_gender: Gender;
+  relation_en: string;
+  relation_phonetic: string;
 };
 export type PathResult = {
   found: boolean;
@@ -49,6 +82,9 @@ export type PathResult = {
   steps: PathStep[];
   hops: number;
   note: string | null;
+  relation_en: string;
+  relation_te: string;
+  relation_phonetic: string;
 };
 export type Stats = {
   total_families: number;
@@ -61,8 +97,26 @@ export type Stats = {
 export type TreeData = {
   family: Family;
   nodes: (MemberBrief & { generation: number })[];
-  edges: { from_id: number; to_id: number; rel_type: string; is_intercaste: boolean }[];
+  edges: {
+    from_id: number;
+    to_id: number;
+    rel_type: string;
+    is_intercaste: boolean;
+    is_adopted: boolean;
+    spouse_order: number;
+    co_parent_id: number | null;
+  }[];
 };
+
+export type SurnameGroup = {
+  surname: string;
+  family_count: number;
+  member_count: number;
+  families: Family[];
+  members: MemberBrief[];
+};
+export type SurnameLink = { a: string; b: string; found: boolean; hops: number; note: string | null };
+export type SurnameAnalysis = { groups: SurnameGroup[]; links: SurnameLink[] };
 
 export class ApiError extends Error {
   status: number;

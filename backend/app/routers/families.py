@@ -18,7 +18,7 @@ def _detail(db: Session, family: Family) -> FamilyDetail:
             select(Member)
             .join(FamilyMember, FamilyMember.member_id == Member.id)
             .where(FamilyMember.family_id == family.id)
-            .order_by(Member.name)
+            .order_by(Member.created_at.asc(), Member.id.asc())
         )
     )
     out = FamilyDetail.model_validate(family)

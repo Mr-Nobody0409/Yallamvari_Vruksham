@@ -68,7 +68,7 @@ export default function FamiliesPage() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="eyebrow">{t("nav.families")}</p>
-          <h1 className="display mt-1 text-3xl text-[#f3ecdd]">{t("families.title")}</h1>
+          <h1 className="display mt-1 text-3xl text-[#e9f2ec]">{t("families.title")}</h1>
           <p className="mt-1 text-sm text-[#8b93a3]">{t("families.subtitle")}</p>
         </div>
         <button
@@ -85,7 +85,7 @@ export default function FamiliesPage() {
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <div className="flex w-full max-w-xs items-center gap-2 rounded-xl border border-white/10 bg-black/25 px-3 py-2 focus-within:border-[#e7bb6b]/50">
+        <div className="flex w-full max-w-xs items-center gap-2 rounded-xl border border-white/10 bg-black/25 px-3 py-2 focus-within:border-[#4ade80]/50">
           <IconSearch size={15} className="text-[#7f879a]" />
           <input
             className="w-full bg-transparent text-sm text-[#eae6dc] outline-none placeholder:text-[#6b7382]"
@@ -99,7 +99,7 @@ export default function FamiliesPage() {
             type="button"
             onClick={() => setFavOnly(false)}
             className={`rounded-lg px-3 py-1.5 transition ${
-              !favOnly ? "bg-[#e7bb6b]/18 text-[#f0d9a8]" : "text-[#8b93a3] hover:text-[#eae6dc]"
+              !favOnly ? "bg-[#4ade80]/18 text-[#bbf7d0]" : "text-[#8b93a3] hover:text-[#eae6dc]"
             }`}
           >
             {t("families.all")}
@@ -108,7 +108,7 @@ export default function FamiliesPage() {
             type="button"
             onClick={() => setFavOnly(true)}
             className={`rounded-lg px-3 py-1.5 transition ${
-              favOnly ? "bg-[#e7bb6b]/18 text-[#f0d9a8]" : "text-[#8b93a3] hover:text-[#eae6dc]"
+              favOnly ? "bg-[#4ade80]/18 text-[#bbf7d0]" : "text-[#8b93a3] hover:text-[#eae6dc]"
             }`}
           >
             ★ {t("families.favorites_only")}
@@ -130,14 +130,14 @@ export default function FamiliesPage() {
               className="panel-hover rise group relative flex flex-col overflow-hidden"
               style={{ animationDelay: `${i * 45}ms` }}
             >
-              <div className="pointer-events-none absolute -right-10 -top-12 h-36 w-36 rounded-full border border-[#e7bb6b]/10 transition group-hover:border-[#e7bb6b]/25" />
+              <div className="pointer-events-none absolute -right-10 -top-12 h-36 w-36 rounded-full border border-[#4ade80]/10 transition group-hover:border-[#4ade80]/25" />
               <div className="relative flex items-start gap-3">
-                <span className="display grid h-12 w-12 shrink-0 place-items-center rounded-full border border-[#e7bb6b]/30 bg-[#e7bb6b]/8 text-lg text-[#e7bb6b]">
+                <span className="display grid h-12 w-12 shrink-0 place-items-center rounded-full border border-[#4ade80]/30 bg-[#4ade80]/8 text-lg text-[#4ade80]">
                   {f.name.slice(0, 1).toUpperCase()}
                 </span>
                 <div className="min-w-0 flex-1">
                   <Link href={`/families/${f.id}`} className="block truncate">
-                    <h2 className="display truncate text-xl text-[#f2ead9] transition group-hover:text-[#e7bb6b]">
+                    <h2 className="display truncate text-xl text-[#e9f2ec] transition group-hover:text-[#4ade80]">
                       {f.name}
                     </h2>
                   </Link>
@@ -149,7 +149,7 @@ export default function FamiliesPage() {
               </div>
 
               <div className="relative mt-4 flex flex-wrap items-center gap-1.5">
-                {f.is_favorite && <span className="chip border-[#e7bb6b]/30 text-[#e7bb6b]">★ {t("common.favorite")}</span>}
+                {f.is_favorite && <span className="chip border-[#4ade80]/30 text-[#4ade80]">★ {t("common.favorite")}</span>}
                 {f.root_member_id && <span className="chip">★ {t("families.root")}</span>}
               </div>
 

@@ -72,7 +72,7 @@ export default function BackupPage() {
     <div className="space-y-5">
       <div>
         <p className="eyebrow">{t("nav.backup")}</p>
-        <h1 className="display mt-1 text-3xl text-[#f3ecdd]">{t("backup.title")}</h1>
+        <h1 className="display mt-1 text-3xl text-[#e9f2ec]">{t("backup.title")}</h1>
         <p className="mt-1 text-sm text-[#8b93a3]">{t("backup.subtitle")}</p>
       </div>
 
@@ -80,8 +80,8 @@ export default function BackupPage() {
       {message && <p className="field-ok">{message}</p>}
 
       <section className="panel">
-        <h2 className="display mb-3 flex items-center gap-2 text-lg text-[#efe7d6]">
-          <IconArchive size={17} className="text-[#e7bb6b]" />
+        <h2 className="display mb-3 flex items-center gap-2 text-lg text-[#e6efe9]">
+          <IconArchive size={17} className="text-[#4ade80]" />
           {t("backup.export")}
         </h2>
         <div className="flex flex-wrap gap-2">
@@ -96,8 +96,8 @@ export default function BackupPage() {
       </section>
 
       <form onSubmit={upload} className="panel space-y-3">
-        <h2 className="display flex items-center gap-2 text-lg text-[#efe7d6]">
-          <IconUpload size={17} className="text-[#e7bb6b]" />
+        <h2 className="display flex items-center gap-2 text-lg text-[#e6efe9]">
+          <IconUpload size={17} className="text-[#4ade80]" />
           {t("backup.import")}
         </h2>
         <div>
@@ -108,7 +108,7 @@ export default function BackupPage() {
             id="backup-file"
             type="file"
             accept="application/json,.json"
-            className="input file:mr-3 file:rounded-md file:border-0 file:bg-[#e7bb6b]/15 file:px-2.5 file:py-1 file:text-xs file:text-[#e7bb6b]"
+            className="input file:mr-3 file:rounded-md file:border-0 file:bg-[#4ade80]/15 file:px-2.5 file:py-1 file:text-xs file:text-[#4ade80]"
             onChange={(e) => setFile(e.target.files?.[0] ?? null)}
           />
         </div>

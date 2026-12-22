@@ -2,11 +2,22 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { api, errorText, fullName, type MemberBrief, type MemberDetail } from "@/lib/api";
+import { api, errorText, fullName, genderHex, type MemberBrief, type MemberDetail } from "@/lib/api";
 import { usePrefs } from "@/lib/prefs";
 import { Modal } from "@/components/Modal";
 import { MemberForm } from "@/components/MemberForm";
-import { IconEdit, IconPlus, IconSearch, IconTrash, IconUsers } from "@/components/icons";
+import {
+  IconEdit,
+  IconFlag,
+  IconLeaf,
+  IconMemorial,
+  IconPin,
+  IconPlus,
+  IconSearch,
+  IconTrash,
+  IconUsers,
+  TreeMark,
+} from "@/components/icons";
 
 export default function MembersPage() {
   const { t } = usePrefs();
@@ -48,8 +59,11 @@ export default function MembersPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="eyebrow">{t("nav.members")}</p>
-          <h1 className="display mt-1 text-3xl text-[#f3ecdd]">{t("members.title")}</h1>
+          <p className="eyebrow flex items-center gap-1.5">
+            <TreeMark size={13} />
+            {t("nav.members")}
+          </p>
+          <h1 className="display mt-1 text-3xl text-[#e9f2ec]">{t("members.title")}</h1>
           <p className="mt-1 text-sm text-[#8b93a3]">{t("members.subtitle")}</p>
         </div>
         <button
@@ -65,7 +79,7 @@ export default function MembersPage() {
         </button>
       </div>
 
-      <div className="flex w-full max-w-sm items-center gap-2 rounded-xl border border-white/10 bg-black/25 px-3 py-2 focus-within:border-[#e7bb6b]/50">
+      <div className="flex w-full max-w-sm items-center gap-2 rounded-xl border border-white/10 bg-black/25 px-3 py-2 focus-within:border-[#4ade80]/50">
         <IconSearch size={15} className="text-[#7f879a]" />
         <input
           className="w-full bg-transparent text-sm text-[#eae6dc] outline-none placeholder:text-[#6b7382]"
@@ -92,14 +106,28 @@ export default function MembersPage() {
               className="panel-hover rise flex items-center gap-3 !p-3.5"
               style={{ animationDelay: `${Math.min(i, 12) * 35}ms` }}
             >
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-[#e7bb6b]/25 bg-[#e7bb6b]/8 text-sm font-semibold text-[#e7bb6b]">
+              <span
+                className="grid h-10 w-10 shrink-0 place-items-center rounded-full border-2 bg-[#0d1511] text-sm font-semibold"
+                style={{ borderColor: genderHex(m.gender), color: genderHex(m.gender) }}
+              >
                 {m.name.slice(0, 1).toUpperCase()}
               </span>
               <div className="min-w-0 flex-1">
-                <Link href={`/members/${m.id}`} className="block truncate text-sm font-medium text-[#e9e3d6] hover:text-[#e7bb6b]">
+                <Link href={`/members/${m.id}`} className="flex items-center gap-1.5 truncate text-sm font-medium text-[#e9e3d6] hover:text-[#4ade80]">
                   {fullName(m)}
+                  {!m.is_alive && <IconMemorial size={12} className="shrink-0 text-[#9ca3af]" />}
+                  {m.is_alive && <IconLeaf size={12} className="shrink-0 text-[#4ade80]" />}
+                  {m.relation_unknown && <IconFlag size={12} className="shrink-0 text-amber-300" />}
                 </Link>
-                <p className="truncate text-[11px] text-[#7f879a]">{m.village || "—"}</p>
+                <p className="flex flex-wrap items-center gap-x-2 truncate text-[11px] text-[#7f879a]">
+                  <span>{m.village || "—"}</span>
+                  {m.married_from && (
+                    <span className="inline-flex items-center gap-1 text-[#8fc9a8]">
+                      <IconPin size={10} /> {m.married_from}
+                    </span>
+                  )}
+                  {m.dob && <span>{m.dob}</span>}
+                </p>
               </div>
               <div className="flex shrink-0 items-center gap-0.5">
                 <button

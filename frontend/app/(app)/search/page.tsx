@@ -51,12 +51,12 @@ export default function SearchPage() {
     <div className="space-y-5">
       <div>
         <p className="eyebrow">{t("nav.search")}</p>
-        <h1 className="display mt-1 text-3xl text-[#f3ecdd]">{t("search.title")}</h1>
+        <h1 className="display mt-1 text-3xl text-[#e9f2ec]">{t("search.title")}</h1>
       </div>
 
       <div className="panel flex flex-wrap items-center gap-3 !p-3.5">
-        <div className="flex min-w-56 flex-1 items-center gap-2 rounded-xl border border-white/10 bg-black/25 px-3 py-2 focus-within:border-[#e7bb6b]/50">
-          <IconSearch size={16} className="text-[#e7bb6b]" />
+        <div className="flex min-w-56 flex-1 items-center gap-2 rounded-xl border border-white/10 bg-black/25 px-3 py-2 focus-within:border-[#4ade80]/50">
+          <IconSearch size={16} className="text-[#4ade80]" />
           <input
             className="w-full bg-transparent text-sm text-[#eae6dc] outline-none placeholder:text-[#6b7382]"
             placeholder={t("search.ph")}
@@ -70,7 +70,7 @@ export default function SearchPage() {
             type="checkbox"
             checked={favOnly}
             onChange={(e) => setFavOnly(e.target.checked)}
-            className="accent-[#e7bb6b]"
+            className="accent-[#4ade80]"
           />
           ★ {t("search.favorites_only")}
         </label>
@@ -83,8 +83,8 @@ export default function SearchPage() {
       {results && (
         <div className="grid gap-4 lg:grid-cols-2">
           <section className="panel">
-            <h2 className="display mb-3 flex items-center gap-2 text-lg text-[#efe7d6]">
-              <IconFamily size={16} className="text-[#e7bb6b]" />
+            <h2 className="display mb-3 flex items-center gap-2 text-lg text-[#e6efe9]">
+              <IconFamily size={16} className="text-[#4ade80]" />
               {t("search.families")}
               <span className="text-xs font-normal text-[#7f879a]">({results.families.length})</span>
             </h2>
@@ -98,7 +98,7 @@ export default function SearchPage() {
                     className="flex items-center gap-2 rounded-xl px-2 py-2 transition hover:bg-white/[0.03]"
                   >
                     <StarButton active={f.is_favorite} onClick={() => toggleFavorite(f)} label={t("common.favorite")} size={16} />
-                    <Link href={`/families/${f.id}`} className="flex-1 truncate text-sm font-medium text-[#e3ded2] hover:text-[#e7bb6b]">
+                    <Link href={`/families/${f.id}`} className="flex-1 truncate text-sm font-medium text-[#e3ded2] hover:text-[#4ade80]">
                       {f.name}
                     </Link>
                     <span className="text-[11px] text-[#7f879a]">{[f.surname, f.village].filter(Boolean).join(" · ")}</span>
@@ -109,8 +109,8 @@ export default function SearchPage() {
           </section>
 
           <section className="panel">
-            <h2 className="display mb-3 flex items-center gap-2 text-lg text-[#efe7d6]">
-              <IconUsers size={16} className="text-[#e7bb6b]" />
+            <h2 className="display mb-3 flex items-center gap-2 text-lg text-[#e6efe9]">
+              <IconUsers size={16} className="text-[#4ade80]" />
               {t("search.members")}
               <span className="text-xs font-normal text-[#7f879a]">({results.members.length})</span>
             </h2>
@@ -120,10 +120,10 @@ export default function SearchPage() {
               <ul className="space-y-1">
                 {results.members.map((m) => (
                   <li key={m.id} className="flex items-center gap-3 rounded-xl px-2 py-2 transition hover:bg-white/[0.03]">
-                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-white/10 bg-white/[0.04] text-[11px] font-semibold text-[#cfae72]">
+                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-white/10 bg-white/[0.04] text-[11px] font-semibold text-[#86efac]">
                       {m.name.slice(0, 1).toUpperCase()}
                     </span>
-                    <Link href={`/members/${m.id}`} className="flex-1 truncate text-sm font-medium text-[#e3ded2] hover:text-[#e7bb6b]">
+                    <Link href={`/members/${m.id}`} className="flex-1 truncate text-sm font-medium text-[#e3ded2] hover:text-[#4ade80]">
                       {fullName(m)}
                     </Link>
                     <span className="text-[11px] text-[#7f879a]">{m.village}</span>

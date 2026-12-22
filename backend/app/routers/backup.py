@@ -1,6 +1,7 @@
 import csv
 import io
 import json
+from datetime import date
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.responses import StreamingResponse
@@ -13,6 +14,15 @@ from ..models import Family, FamilyMember, FamilyPhoto, Member, Relationship
 from ..schemas import ImportResult
 
 router = APIRouter(prefix="/api/backup", tags=["backup"], dependencies=[Depends(current_user)])
+
+
+def _date(value) -> date | None:
+    if not value:
+        return None
+    try:
+        return date.fromisoformat(str(value)[:10])
+    except ValueError:
+        return None
 
 
 def _dump(db: Session) -> dict:
@@ -35,7 +45,19 @@ def _dump(db: Session) -> dict:
             for f in families
         ],
         "members": [
-            {"id": m.id, "name": m.name, "surname": m.surname, "village": m.village}
+            {
+                "id": m.id,
+                "name": m.name,
+                "surname": m.surname,
+                "village": m.village,
+                "gender": m.gender,
+                "is_alive": m.is_alive,
+                "dob": m.dob.isoformat() if m.dob else None,
+                "dod": m.dod.isoformat() if m.dod else None,
+                "married_from": m.married_from,
+                "relation_unknown": m.relation_unknown,
+                "is_adopted": m.is_adopted,
+            }
             for m in members
         ],
         "family_members": [
@@ -58,6 +80,9 @@ def _dump(db: Session) -> dict:
                 "member_a_id": r.member_a_id,
                 "member_b_id": r.member_b_id,
                 "is_intercaste": r.is_intercaste,
+                "is_adopted": r.is_adopted,
+                "spouse_order": r.spouse_order,
+                "co_parent_id": r.co_parent_id,
             }
             for r in rels
         ],
@@ -147,6 +172,13 @@ async def import_backup(
             name=str(row["name"]).strip()[:120],
             surname=str(row.get("surname", ""))[:120],
             village=str(row.get("village", ""))[:120],
+            gender=str(row.get("gender", ""))[:12],
+            is_alive=bool(row.get("is_alive", True)),
+            dob=_date(row.get("dob")),
+            dod=_date(row.get("dod")),
+            married_from=str(row.get("married_from", ""))[:120],
+            relation_unknown=bool(row.get("relation_unknown", False)),
+            is_adopted=bool(row.get("is_adopted", False)),
         )
         db.add(mem)
         db.flush()
@@ -180,6 +212,9 @@ async def import_backup(
                 member_a_id=a,
                 member_b_id=b,
                 is_intercaste=bool(row.get("is_intercaste", False)),
+                is_adopted=bool(row.get("is_adopted", False)),
+                spouse_order=int(row.get("spouse_order") or 0),
+                co_parent_id=int(row["co_parent_id"]) if row.get("co_parent_id") else None,
             )
         )
         rels += 1
