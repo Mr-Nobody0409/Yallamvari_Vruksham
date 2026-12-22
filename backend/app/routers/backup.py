@@ -57,6 +57,7 @@ def _dump(db: Session) -> dict:
                 "married_from": m.married_from,
                 "married_to": m.married_to,
                 "birth_order": m.birth_order,
+                "generation_override": m.generation_override,
                 "relation_unknown": m.relation_unknown,
                 "is_adopted": m.is_adopted,
             }
@@ -181,6 +182,11 @@ async def import_backup(
             married_from=str(row.get("married_from", ""))[:120],
             married_to=str(row.get("married_to", ""))[:120],
             birth_order=int(row.get("birth_order") or 0),
+            generation_override=(
+                int(row["generation_override"])
+                if row.get("generation_override") is not None
+                else None
+            ),
             relation_unknown=bool(row.get("relation_unknown", False)),
             is_adopted=bool(row.get("is_adopted", False)),
         )

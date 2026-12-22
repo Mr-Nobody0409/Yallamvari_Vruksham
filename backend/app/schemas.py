@@ -30,6 +30,7 @@ class MemberBrief(BaseModel):
     married_from: str = ""
     married_to: str = ""
     birth_order: int = 0
+    generation_override: int | None = None
     relation_unknown: bool = False
     is_adopted: bool = False
     generation: int = 0
@@ -47,6 +48,7 @@ class MemberIn(BaseModel):
     married_from: str = Field(default="", max_length=120)
     married_to: str = Field(default="", max_length=120)
     birth_order: int = 0
+    generation_override: int | None = None
     relation_unknown: bool = False
     is_adopted: bool = False
 

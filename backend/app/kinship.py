@@ -109,6 +109,18 @@ TABLE: Rows = {
 }
 
 
+def sibling_labels(start_order: int, end_order: int, end_gender: str) -> tuple[str, str, str] | None:
+    """Name a brother or sister as elder or younger from the saved order."""
+    if not start_order or not end_order or start_order == end_order:
+        return None
+    elder = start_order < end_order
+    if end_gender == "male":
+        return ("Elder brother", "అన్న", "Anna") if elder else ("Younger brother", "తమ్ముడు", "Thammudu")
+    if end_gender == "female":
+        return ("Elder sister", "అక్క", "Akka") if elder else ("Younger sister", "చెల్లి", "Chelli")
+    return None
+
+
 def relation_labels(directions: list[str], end_gender: str) -> tuple[str, str, str]:
     """Return (english, telugu, phonetic) for a path."""
     row = TABLE.get(tuple(directions))

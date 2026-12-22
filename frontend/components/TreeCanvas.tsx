@@ -21,13 +21,18 @@ export function TreeCanvas({
   data,
   intercasteHex,
   onPick,
+  arrange = false,
+  onMove,
 }: {
   data: TreeData;
   intercasteHex: string;
   onPick: (id: number) => void;
+  arrange?: boolean;
+  onMove?: (id: number, generation: number) => void;
 }) {
   const { t } = usePrefs();
   const [view, setView] = useState<View>({ tx: 0, ty: 0, scale: 1 });
+  const [dragMember, setDragMember] = useState<{ id: number; gen: number } | null>(null);
   const [hiddenSpouse, setHiddenSpouse] = useState<Set<number>>(new Set());
   const [hiddenChild, setHiddenChild] = useState<Set<number>>(new Set());
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -170,6 +175,17 @@ export function TreeCanvas({
   }, [data.edges]);
 
   const hiddenCount = hiddenSpouse.size + hiddenChild.size;
+  const generations = useMemo(
+    () => [...new Set(data.nodes.map((n) => n.generation))].sort((a, b) => a - b),
+    [data.nodes]
+  );
+
+  const generationAt = (clientY: number) => {
+    const rect = wrapRef.current?.getBoundingClientRect();
+    if (!rect) return 0;
+    const localY = (clientY - rect.top - view.ty) / view.scale;
+    return Math.max(0, Math.round((localY - PAD - CY) / (NODE_H + GAP_Y)));
+  };
 
   return (
     <div className="relative overflow-hidden rounded-2xl border border-white/10 bg-[#08100b]/85 shadow-2xl">
@@ -323,20 +339,62 @@ export function TreeCanvas({
               );
             })}
 
+            {arrange &&
+              generations.map((gen) => (
+                <g key={`band-${gen}`}>
+                  <rect
+                    x={0}
+                    y={PAD + gen * (NODE_H + GAP_Y) - CY + 6}
+                    width={layout.canvasW}
+                    height={NODE_H + GAP_Y - CY - 6}
+                    fill={dragMember?.gen === gen ? "rgba(74,222,128,0.10)" : "rgba(255,255,255,0.025)"}
+                    stroke={dragMember?.gen === gen ? "rgba(74,222,128,0.35)" : "rgba(255,255,255,0.05)"}
+                  />
+                  <text x={10} y={PAD + gen * (NODE_H + GAP_Y) + 6} fontSize={11} fill="#4d6b57">
+                    {t("tree.generation_short").toUpperCase()} {gen + 1}
+                  </text>
+                </g>
+              ))}
+
             {data.nodes.map((node) => {
               const p = layout.pos.get(node.id);
               if (!p) return null;
+              const dragging = dragMember?.id === node.id;
+              const offsetY = dragging ? (dragMember.gen - node.generation) * (NODE_H + GAP_Y) : 0;
               const isRoot =
                 data.family.root_member_id === node.id || (data.head_ids ?? []).includes(node.id);
               const tone = genderHex(node.gender);
               return (
                 <g
                   key={node.id}
-                  transform={`translate(${p.x} ${p.y})`}
-                  className="cursor-pointer"
+                  transform={`translate(${p.x} ${p.y + offsetY})`}
+                  className={arrange ? "cursor-grab active:cursor-grabbing" : "cursor-pointer"}
+                  opacity={dragging ? 0.92 : 1}
                   onClick={() => {
+                    if (arrange) return;
                     if (lastMoved.current < 5) onPick(node.id);
                     lastMoved.current = 0;
+                  }}
+                  onPointerDown={(e) => {
+                    if (!arrange) return;
+                    e.stopPropagation();
+                    try {
+                      (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
+                    } catch {
+                      /* synthetic event without a live pointer */
+                    }
+                    setDragMember({ id: node.id, gen: node.generation });
+                  }}
+                  onPointerMove={(e) => {
+                    if (!arrange || !dragging) return;
+                    const gen = generationAt(e.clientY);
+                    if (gen !== dragMember?.gen) setDragMember({ id: node.id, gen });
+                  }}
+                  onPointerUp={() => {
+                    if (!arrange || !dragging) return;
+                    const target = dragMember.gen;
+                    setDragMember(null);
+                    if (target !== node.generation) onMove?.(node.id, target);
                   }}
                 >
                   {isRoot && (

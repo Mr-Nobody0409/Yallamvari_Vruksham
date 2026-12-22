@@ -11,6 +11,7 @@ export type MemberBrief = {
   married_from: string;
   married_to: string;
   birth_order: number;
+  generation_override: number | null;
   relation_unknown: boolean;
   is_adopted: boolean;
   generation: number;

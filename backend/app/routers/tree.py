@@ -125,6 +125,10 @@ def _build_tree(
     members = {m.id: m for m in db.scalars(select(Member).where(Member.id.in_(visible)))}
     rels = [r for r in all_rels if r.member_a_id in members and r.member_b_id in members]
     generation = _generation_map(set(members), rels)
+    # A manual generation set on the tree page wins over the computed one.
+    for m in members.values():
+        if m.generation_override is not None:
+            generation[m.id] = m.generation_override
 
     nodes = [
         TreeNode(
@@ -140,6 +144,7 @@ def _build_tree(
             married_from=m.married_from,
             married_to=m.married_to,
             birth_order=m.birth_order or 0,
+            generation_override=m.generation_override,
             relation_unknown=m.relation_unknown,
             is_adopted=m.is_adopted,
         )

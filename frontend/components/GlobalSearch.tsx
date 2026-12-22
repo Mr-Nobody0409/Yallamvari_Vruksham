@@ -23,7 +23,12 @@ export function GlobalSearch({ open, onClose }: { open: boolean; onClose: () => 
     setQ("");
     setResults(null);
     setCursor(0);
-    const id = window.setTimeout(() => inputRef.current?.focus(), 30);
+    const id = window.setTimeout(() => {
+      if (inputRef.current) {
+        inputRef.current.value = "";
+        inputRef.current.focus();
+      }
+    }, 30);
     return () => window.clearTimeout(id);
   }, [open]);
 
@@ -95,15 +100,17 @@ export function GlobalSearch({ open, onClose }: { open: boolean; onClose: () => 
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="pop w-full max-w-xl overflow-hidden rounded-2xl border border-white/10 bg-[#0d1016]/95 shadow-2xl">
+      <div className="pop mx-auto w-full max-w-2xl overflow-hidden rounded-2xl border border-white/10 bg-[#0d1016]/95 shadow-2xl">
         <div className="flex items-center gap-3 border-b border-white/8 px-4 py-3">
           <IconSearch size={18} className="text-[#4ade80]" />
           <input
             ref={inputRef}
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
+            defaultValue=""
+            onInput={(e) => setQ(e.currentTarget.value)}
             onKeyDown={onKeyDown}
             placeholder={t("search.ph")}
+            autoComplete="off"
+            spellCheck={false}
             className="w-full bg-transparent text-sm text-[#eae6dc] outline-none placeholder:text-[#6b7382]"
           />
           <button type="button" onClick={onClose} className="btn-ghost px-1.5" aria-label="Close">

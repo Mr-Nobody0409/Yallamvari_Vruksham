@@ -2,12 +2,12 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { api, errorText, type Family, type TreeData } from "@/lib/api";
+import { api, errorText, type Family, type MemberDetail, type TreeData } from "@/lib/api";
 import { usePrefs } from "@/lib/prefs";
 import { TreeCanvas } from "@/components/TreeCanvas";
 import { SurnameModal } from "@/components/SurnameModal";
 import { StarButton } from "@/components/StarButton";
-import { IconSearch, IconTree, TreeMark } from "@/components/icons";
+import { IconArrange, IconSearch, IconTree, TreeMark } from "@/components/icons";
 
 type Mode = "full" | "family";
 
@@ -19,6 +19,7 @@ export default function TreePage() {
   const [mode, setMode] = useState<Mode>("full");
   const [tree, setTree] = useState<TreeData | null>(null);
   const [surnameOpen, setSurnameOpen] = useState(false);
+  const [arrange, setArrange] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -48,6 +49,63 @@ export default function TreePage() {
     loadTree();
   }, [loadTree]);
 
+  async function moveMember(id: number, generation: number) {
+    try {
+      const member = await api<MemberDetail>(`members/${id}`);
+      await api(`members/${id}`, {
+        method: "PATCH",
+        json: {
+          name: member.name,
+          surname: member.surname,
+          village: member.village,
+          gender: member.gender,
+          is_alive: member.is_alive,
+          dob: member.dob,
+          dod: member.dod,
+          married_from: member.married_from,
+          married_to: member.married_to,
+          birth_order: member.birth_order,
+          generation_override: generation,
+          relation_unknown: member.relation_unknown,
+          is_adopted: member.is_adopted,
+        },
+      });
+      loadTree();
+    } catch (e) {
+      setError(errorText(e));
+    }
+  }
+
+  async function clearArrangement() {
+    try {
+      const list = tree?.nodes.filter((n) => n.generation_override !== null) ?? [];
+      for (const node of list) {
+        const member = await api<MemberDetail>(`members/${node.id}`);
+        await api(`members/${node.id}`, {
+          method: "PATCH",
+          json: {
+            name: member.name,
+            surname: member.surname,
+            village: member.village,
+            gender: member.gender,
+            is_alive: member.is_alive,
+            dob: member.dob,
+            dod: member.dod,
+            married_from: member.married_from,
+            married_to: member.married_to,
+            birth_order: member.birth_order,
+            generation_override: null,
+            relation_unknown: member.relation_unknown,
+            is_adopted: member.is_adopted,
+          },
+        });
+      }
+      loadTree();
+    } catch (e) {
+      setError(errorText(e));
+    }
+  }
+
   async function toggleFavorite() {
     if (!familyId || mode !== "family") return;
     await api(`families/${familyId}/favorite`, { method: "POST" });
@@ -72,6 +130,14 @@ export default function TreePage() {
           <button type="button" className="btn-outline" onClick={() => setSurnameOpen(true)}>
             <IconSearch size={15} />
             {t("tree.surname")}
+          </button>
+          <button
+            type="button"
+            className={`btn-outline ${arrange ? "border-[#4ade80]/60 text-[#4ade80]" : ""}`}
+            onClick={() => setArrange((v) => !v)}
+          >
+            <IconArrange size={15} />
+            {arrange ? t("tree.arrange_on") : t("tree.arrange")}
           </button>
           {tree && mode === "family" && (
             <StarButton active={tree.family.is_favorite} onClick={toggleFavorite} label={t("common.favorite")} size={22} />
@@ -149,7 +215,21 @@ export default function TreePage() {
         </div>
       ) : tree ? (
         <>
-          <TreeCanvas data={tree} intercasteHex={intercasteHex} onPick={(id) => router.push(`/members/${id}`)} />
+          {arrange && (
+            <div className="flex flex-wrap items-center gap-3 rounded-xl border border-[#4ade80]/25 bg-[#4ade80]/[0.06] px-3.5 py-2.5 text-xs text-[#bbf7d0]">
+              <span className="flex-1">{t("tree.arrange_hint")}</span>
+              <button type="button" className="chip" onClick={clearArrangement}>
+                {t("tree.arrange_clear")}
+              </button>
+            </div>
+          )}
+          <TreeCanvas
+            data={tree}
+            intercasteHex={intercasteHex}
+            onPick={(id) => router.push(`/members/${id}`)}
+            arrange={arrange}
+            onMove={moveMember}
+          />
           <div className="panel flex flex-wrap items-center gap-5 !py-3.5 text-xs text-[#98a0ae]">
             <span className="eyebrow">Legend</span>
             <span className="flex items-center gap-2">

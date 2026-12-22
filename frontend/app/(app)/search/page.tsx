@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { api, errorText, fullName, type Family, type MemberBrief } from "@/lib/api";
 import { usePrefs } from "@/lib/prefs";
@@ -15,10 +15,13 @@ export default function SearchPage() {
   const [favOnly, setFavOnly] = useState(false);
   const [results, setResults] = useState<Results | null>(null);
   const [error, setError] = useState("");
+  const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    setQ(params.get("q") ?? "");
+    const start = params.get("q") ?? "";
+    setQ(start);
+    if (inputRef.current) inputRef.current.value = start;
     if (params.get("favorite") === "1") setFavOnly(true);
   }, []);
 
@@ -58,11 +61,13 @@ export default function SearchPage() {
         <div className="flex min-w-56 flex-1 items-center gap-2 rounded-xl border border-white/10 bg-black/25 px-3 py-2 focus-within:border-[#4ade80]/50">
           <IconSearch size={16} className="text-[#4ade80]" />
           <input
+            ref={inputRef}
             className="w-full bg-transparent text-sm text-[#eae6dc] outline-none placeholder:text-[#6b7382]"
             placeholder={t("search.ph")}
-            value={q}
+            defaultValue=""
             autoFocus
-            onChange={(e) => setQ(e.target.value)}
+            autoComplete="off"
+            onInput={(e) => setQ(e.currentTarget.value)}
           />
         </div>
         <label className="flex items-center gap-2 text-xs text-[#a1a8b5]">

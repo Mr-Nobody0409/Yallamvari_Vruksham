@@ -13,9 +13,10 @@ import {
   type Relationship,
 } from "@/lib/api";
 import { usePrefs } from "@/lib/prefs";
-import { formatDate, formatYear, livedYears, yearsBetween } from "@/lib/format";
+import { formatDate, formatYear, yearsBetween } from "@/lib/format";
 import { Modal } from "@/components/Modal";
 import { MemberForm } from "@/components/MemberForm";
+import { MemberPicker } from "@/components/MemberPicker";
 import {
   IconEdit,
   IconFamily,
@@ -154,15 +155,6 @@ export default function MemberDetailPage() {
     }
   }
 
-  async function confirmRelation() {
-    try {
-      await api(`members/${memberId}/confirm`, { method: "POST" });
-      load();
-    } catch (e) {
-      setError(errorText(e));
-    }
-  }
-
   async function saveBirthOrder(e: React.FormEvent) {
     e.preventDefault();
     if (!member) return;
@@ -180,6 +172,7 @@ export default function MemberDetailPage() {
           married_from: member.married_from,
           married_to: member.married_to,
           birth_order: Number(birthOrder) || 0,
+          generation_override: member.generation_override,
           relation_unknown: member.relation_unknown,
           is_adopted: member.is_adopted,
         },
@@ -200,9 +193,7 @@ export default function MemberDetailPage() {
 
   const genderKey = member.gender || "unknown";
   const isFamilyHead = member.families.some((f) => f.root_member_id === member.id);
-  const livedCount = member.is_alive
-    ? yearsBetween(member.dob)
-    : livedYears(member.dob, member.dod);
+  const ageCount = member.is_alive ? yearsBetween(member.dob) : null;
 
   const sections = [
     { title: t("member.parents"), list: member.parents, type: "parent_child", icon: <IconUsers size={15} /> },
@@ -250,24 +241,19 @@ export default function MemberDetailPage() {
                   <span className="chip border-violet-400/30 text-violet-300">{t("member.adopted")}</span>
                 )}
                 {member.relation_unknown && (
-                  <button
-                    type="button"
-                    onClick={confirmRelation}
-                    className="chip border-amber-400/40 text-amber-300 hover:bg-amber-400/10"
-                    title={t("member.confirm_relation")}
-                  >
+                  <span className="chip border-amber-400/40 text-amber-300">
                     <IconFlag size={12} />
                     {t("member.relation_unknown")}
-                  </button>
+                  </span>
                 )}
               </div>
 
               <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11.5px] text-[#8b93a3]">
                 {member.dob && <span>{t("member.dob")}: {formatDate(member.dob)}</span>}
                 {!member.is_alive && member.dod && <span>{t("member.dod")}: {formatYear(member.dod)}</span>}
-                {livedCount !== null && (
+                {ageCount !== null && (
                   <span className="text-[#86efac]">
-                    {member.is_alive ? t("member.age") : t("member.lived")}: {livedCount} {t("member.years")}
+                    {t("member.age")}: {ageCount}
                   </span>
                 )}
               </div>
@@ -302,9 +288,6 @@ export default function MemberDetailPage() {
         <div className="panel flex flex-wrap items-center gap-3 border-amber-400/25 !bg-amber-400/[0.05]">
           <IconFlag size={18} className="text-amber-300" />
           <p className="flex-1 text-sm text-amber-200">{t("member.relation_unknown_hint")}</p>
-          <button type="button" className="btn-outline px-3 py-1.5 text-xs" onClick={confirmRelation}>
-            {t("member.confirm_relation")}
-          </button>
         </div>
       )}
 
@@ -451,16 +434,12 @@ export default function MemberDetailPage() {
             <label className="label" htmlFor="rel-other">
               {t("member.other")}
             </label>
-            <select id="rel-other" className="input" value={otherId} onChange={(e) => setOtherId(e.target.value)}>
-              <option value="">{t("family.pick_member")}</option>
-              {allMembers
-                .filter((m) => m.id !== memberId)
-                .map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {fullName(m)}
-                  </option>
-                ))}
-            </select>
+            <MemberPicker
+              id="rel-other"
+              members={allMembers.filter((m) => m.id !== memberId)}
+              value={otherId}
+              onChange={setOtherId}
+            />
           </div>
         </div>
 

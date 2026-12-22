@@ -55,6 +55,15 @@ export function IconTree({ size = 18, className }: IconProps) {
   );
 }
 
+export function IconArrange({ size = 18, className }: IconProps) {
+  return (
+    <svg {...base(size, className)}>
+      <path d="M4 6h6M4 12h10M4 18h7" />
+      <path d="M16.5 8.5 20 12l-3.5 3.5" />
+    </svg>
+  );
+}
+
 export function IconRoute({ size = 18, className }: IconProps) {
   return (
     <svg {...base(size, className)}>

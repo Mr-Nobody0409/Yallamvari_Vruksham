@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { api, errorText, fullName, genderHex, type MemberBrief, type MemberDetail } from "@/lib/api";
 import { usePrefs } from "@/lib/prefs";
-import { formatDate, formatYear, livedYears, yearsBetween } from "@/lib/format";
+import { formatDate, formatYear, yearsBetween } from "@/lib/format";
 import { Modal } from "@/components/Modal";
 import { MemberForm } from "@/components/MemberForm";
 import {
@@ -24,6 +24,7 @@ export default function MembersPage() {
   const [members, setMembers] = useState<MemberBrief[]>([]);
   const [q, setQ] = useState("");
   const [gender, setGender] = useState("");
+  const [surname, setSurname] = useState("");
   const [generation, setGeneration] = useState("");
   const [siblingsOnly, setSiblingsOnly] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -53,15 +54,21 @@ export default function MembersPage() {
     [members]
   );
 
+  const surnames = useMemo(
+    () => [...new Set(members.map((m) => m.surname.trim()).filter(Boolean))].sort(),
+    [members]
+  );
+
   const shown = useMemo(
     () =>
       members.filter((m) => {
         if (gender && m.gender !== gender) return false;
+        if (surname && m.surname.trim().toLowerCase() !== surname.toLowerCase()) return false;
         if (generation !== "" && m.generation !== Number(generation)) return false;
         if (siblingsOnly && !(m.sibling_count > 0)) return false;
         return true;
       }),
-    [members, gender, generation, siblingsOnly]
+    [members, gender, surname, generation, siblingsOnly]
   );
 
   async function remove(m: MemberBrief) {
@@ -76,6 +83,7 @@ export default function MembersPage() {
 
   function clearFilters() {
     setGender("");
+    setSurname("");
     setGeneration("");
     setSiblingsOnly(false);
   }
@@ -110,8 +118,9 @@ export default function MembersPage() {
           <input
             className="w-full bg-transparent text-sm text-[#eae6dc] outline-none placeholder:text-[#6b7382]"
             placeholder={t("members.search_ph")}
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
+            defaultValue={q}
+            onInput={(e) => setQ(e.currentTarget.value)}
+            autoComplete="off"
           />
         </div>
         <select className="input max-w-40" value={gender} onChange={(e) => setGender(e.target.value)}
@@ -120,6 +129,13 @@ export default function MembersPage() {
           <option value="male">{t("gender.male")}</option>
           <option value="female">{t("gender.female")}</option>
           <option value="other">{t("gender.other")}</option>
+        </select>
+        <select className="input max-w-44" value={surname} onChange={(e) => setSurname(e.target.value)}
+          aria-label={t("members.filter_surname")}>
+          <option value="">{t("members.filter_surname")}: {t("members.all")}</option>
+          {surnames.map((s) => (
+            <option key={s} value={s}>{s}</option>
+          ))}
         </select>
         <select className="input max-w-40" value={generation} onChange={(e) => setGeneration(e.target.value)}
           aria-label={t("members.filter_generation")}>
@@ -135,7 +151,7 @@ export default function MembersPage() {
         >
           {t("members.siblings_only")}
         </button>
-        {(gender || generation !== "" || siblingsOnly) && (
+        {(gender || surname || generation !== "" || siblingsOnly) && (
           <button type="button" className="chip" onClick={clearFilters}>
             {t("members.clear_filters")}
           </button>
@@ -154,7 +170,7 @@ export default function MembersPage() {
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {shown.map((m, i) => {
-            const lived = m.is_alive ? yearsBetween(m.dob) : livedYears(m.dob, m.dod);
+            const age = m.is_alive ? yearsBetween(m.dob) : null;
             return (
               <div
                 key={m.id}
@@ -177,11 +193,8 @@ export default function MembersPage() {
                   <p className="flex flex-wrap items-center gap-x-2 truncate text-[11px] text-[#7f879a]">
                     <span>{t("tree.generation_short")} {m.generation + 1}</span>
                     {m.dob && <span>{formatDate(m.dob)}</span>}
-                    {m.is_alive && m.dob && lived !== null && (
-                      <span>{t("member.age")} {lived} {t("member.years")}</span>
-                    )}
-                    {!m.is_alive && lived !== null && (
-                      <span>{t("member.lived")} {lived} {t("member.years")}</span>
+                    {age !== null && (
+                      <span>{t("member.age")} {age}</span>
                     )}
                     {!m.is_alive && m.dod && <span>† {formatYear(m.dod)}</span>}
                   </p>

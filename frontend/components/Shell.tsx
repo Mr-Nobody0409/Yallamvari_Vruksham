@@ -34,7 +34,7 @@ const GROUPS: { title: string; keys: { href: string; key: string; icon: React.Re
   {
     title: "nav.group.records",
     keys: [
-      { href: "/families", key: "nav.families", icon: <IconFamily />, hint: "Families and photos" },
+      { href: "/families", key: "nav.families", icon: <IconFamily />, hint: "Families and members" },
       { href: "/members", key: "nav.members", icon: <IconUsers />, hint: "One record per person" },
       { href: "/tree", key: "nav.tree", icon: <IconTree />, hint: "Generations and marriages" },
     ],
@@ -168,11 +168,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
       </div>
 
       <div className="relative mt-6 flex-1 overflow-y-auto overflow-x-hidden pr-0.5">
-        <span
-          className={`sidebar-trunk pointer-events-none absolute bottom-2 top-2 w-px ${
-            compact ? "left-1/2 -translate-x-1/2" : "left-[21px]"
-          }`}
-        />
         {GROUPS.map((group) => (
           <div key={group.title} className="mb-4">
             {!compact ? (
@@ -386,7 +381,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <main className="relative mx-auto max-w-6xl px-4 py-6 md:px-8 md:py-9">{children}</main>
+        <main className="relative mx-auto w-full max-w-[1440px] px-4 py-6 md:px-8 md:py-9">{children}</main>
       </div>
 
       <GlobalSearch open={searchOpen} onClose={() => setSearchOpen(false)} />

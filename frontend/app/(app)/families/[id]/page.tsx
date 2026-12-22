@@ -9,7 +9,7 @@ import { StarButton } from "@/components/StarButton";
 import { Modal } from "@/components/Modal";
 import { FamilyForm } from "@/components/FamilyForm";
 import { MemberForm } from "@/components/MemberForm";
-import { FamilyPhotos } from "@/components/FamilyPhotos";
+import { MemberPicker } from "@/components/MemberPicker";
 import {
   IconEdit,
   IconPlus,
@@ -141,8 +141,6 @@ export default function FamilyDetailPage() {
 
       {error && <p className="field-error">{error}</p>}
 
-      <FamilyPhotos familyId={family.id} />
-
       <div className="panel">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h2 className="display flex items-center gap-2 text-lg text-[#e6efe9]">
@@ -201,14 +199,7 @@ export default function FamilyDetailPage() {
             <label className="label" htmlFor="add-existing">
               {t("family.add_existing")}
             </label>
-            <select id="add-existing" className="input" value={pick} onChange={(e) => setPick(e.target.value)}>
-              <option value="">{t("family.pick_member")}</option>
-              {available.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {fullName(m)}
-                </option>
-              ))}
-            </select>
+            <MemberPicker id="add-existing" members={available} value={pick} onChange={setPick} />
           </div>
           <button type="submit" className="btn-primary" disabled={!pick}>
             {t("common.add")}

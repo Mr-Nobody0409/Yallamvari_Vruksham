@@ -48,8 +48,8 @@ def _family_data(db: Session) -> tuple[dict[int, int], dict[int, int]]:
         generation[mid] = gen
         return gen
 
-    for mid in {m.id for m in db.scalars(select(Member))}:
-        resolve(mid, set())
+    for member in db.scalars(select(Member)):
+        resolve(member.id, set())
     for _ in range(4):
         changed = False
         for rel in rels:
@@ -74,6 +74,10 @@ def _family_data(db: Session) -> tuple[dict[int, int], dict[int, int]]:
             )
         siblings.discard(child)
         sibling_count[child] = len(siblings)
+    # A manual generation in the tree page wins over the computed one.
+    for member in db.scalars(select(Member)):
+        if member.generation_override is not None:
+            generation[member.id] = member.generation_override
     return generation, sibling_count
 
 
@@ -82,6 +86,7 @@ def list_members(
     q: str | None = None,
     family_id: int | None = None,
     gender: str | None = None,
+    surname: str | None = None,
     generation: int | None = None,
     siblings_only: bool = False,
     limit: int = 500,
@@ -99,6 +104,8 @@ def list_members(
         )
     if gender:
         stmt = stmt.where(Member.gender == gender)
+    if surname:
+        stmt = stmt.where(Member.surname.ilike(surname.strip()))
     gens, sibling_count = _family_data(db)
     out = [
         _brief(m, gens.get(m.id, 0), sibling_count.get(m.id, 0))

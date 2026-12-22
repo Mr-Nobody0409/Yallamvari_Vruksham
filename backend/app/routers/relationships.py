@@ -23,22 +23,23 @@ router = APIRouter(
 
 
 def _join_families(db: Session, a_id: int, b_id: int) -> None:
-    """Keep family membership in step with a new verified relationship.
+    """Put a new person into a family when the other person already has one.
 
-    If one person already belongs to a family, the other person joins the
-    same families. This keeps the family page and the tree in agreement.
+    Only a person with no family yet is added. A member that the owner
+    removed from a family stays out, so splitting the tree into sub trees
+    is not undone by a later relationship.
     """
-    family_ids = set(
-        db.scalars(
-            select(FamilyMember.family_id).where(
-                FamilyMember.member_id.in_([a_id, b_id])
-            )
+    for keeper, fresh in ((a_id, b_id), (b_id, a_id)):
+        fresh_families = db.scalars(
+            select(FamilyMember.family_id).where(FamilyMember.member_id == fresh)
+        ).first()
+        if fresh_families:
+            continue
+        family_ids = set(
+            db.scalars(select(FamilyMember.family_id).where(FamilyMember.member_id == keeper))
         )
-    )
-    for family_id in family_ids:
-        for member_id in (a_id, b_id):
-            if not db.get(FamilyMember, (family_id, member_id)):
-                db.add(FamilyMember(family_id=family_id, member_id=member_id))
+        for family_id in family_ids:
+            db.add(FamilyMember(family_id=family_id, member_id=fresh))
 
 
 @router.get("", response_model=list[RelationshipOut])

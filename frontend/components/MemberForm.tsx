@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { api, errorText, fullName, type Gender, type MemberBrief, type MemberDetail } from "@/lib/api";
+import { api, errorText, type Gender, type MemberBrief, type MemberDetail } from "@/lib/api";
 import { formatDate, parseDisplayDate } from "@/lib/format";
 import { usePrefs } from "@/lib/prefs";
+import { MemberPicker } from "./MemberPicker";
 
 type RelativeAction = "none" | "parent" | "child" | "spouse";
 
@@ -64,6 +65,7 @@ export function MemberForm({
         married_from: marriedFrom.trim(),
         married_to: marriedTo.trim(),
         birth_order: Number(birthOrder) || 0,
+        generation_override: initial?.generation_override ?? null,
         relation_unknown: unknown,
         is_adopted: adopted,
       };
@@ -172,21 +174,25 @@ export function MemberForm({
         </div>
       )}
 
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div>
-          <label className="label" htmlFor="m-dob">{t("member.dob")}</label>
-          <input id="m-dob" type="text" inputMode="numeric" className="input"
-            value={dobText} placeholder="dd/mm/yyyy"
-            onChange={(e) => setDobText(e.target.value)} />
-        </div>
-        <div>
-          <label className="label" htmlFor="m-dod">{t("member.dod")}</label>
-          <input id="m-dod" type="number" min={1} max={9999} className="input"
-            value={deathYear} disabled={isAlive} placeholder={t("member.dod_ph")}
-            onChange={(e) => setDeathYear(e.target.value)} />
-        </div>
-      </div>
-      <p className="text-[11px] text-[#6f7787]">{t("member.date_format")}</p>
+      {initial && (
+        <>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="label" htmlFor="m-dob">{t("member.dob")}</label>
+              <input id="m-dob" type="text" inputMode="numeric" className="input"
+                value={dobText} placeholder="dd/mm/yyyy"
+                onChange={(e) => setDobText(e.target.value)} />
+            </div>
+            <div>
+              <label className="label" htmlFor="m-dod">{t("member.dod")}</label>
+              <input id="m-dod" type="number" min={1} max={9999} className="input"
+                value={deathYear} disabled={isAlive} placeholder={t("member.dod_ph")}
+                onChange={(e) => setDeathYear(e.target.value)} />
+            </div>
+          </div>
+          <p className="text-[11px] text-[#6f7787]">{t("member.date_format")}</p>
+        </>
+      )}
 
       <div className="flex flex-wrap gap-4 rounded-xl border border-white/8 bg-black/20 px-3 py-2.5">
         <label className="flex items-center gap-2 text-xs text-[#c3c8d2]">
@@ -223,13 +229,12 @@ export function MemberForm({
             {relativeAction !== "none" && (
               <div>
                 <label className="label" htmlFor="m-related">{t("member.select_related")}</label>
-                <select id="m-related" className="input" value={relatedId}
-                  onChange={(e) => setRelatedId(e.target.value)}>
-                  <option value="">{t("family.pick_member")}</option>
-                  {members.map((m) => (
-                    <option key={m.id} value={m.id}>{fullName(m)}</option>
-                  ))}
-                </select>
+                <MemberPicker
+                  id="m-related"
+                  members={members}
+                  value={relatedId}
+                  onChange={setRelatedId}
+                />
               </div>
             )}
             {relativeAction === "spouse" && (

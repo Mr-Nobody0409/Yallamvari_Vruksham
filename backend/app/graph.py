@@ -5,7 +5,7 @@ from collections import defaultdict, deque
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .kinship import relation_labels
+from .kinship import relation_labels, sibling_labels
 from .models import Member, Relationship
 from .schemas import MemberBrief, PathOut, PathStep
 
@@ -105,6 +105,13 @@ def path_to_out(db: Session, start: int, edges: list[Relationship] | None) -> Pa
     relation_en, relation_te, relation_phonetic = relation_labels(
         directions, end.gender if end else ""
     )
+    if tuple(directions) == ("parent", "child") and end is not None:
+        start_person = people.get(start)
+        exact = sibling_labels(
+            start_person.birth_order if start_person else 0, end.birth_order, end.gender
+        )
+        if exact:
+            relation_en, relation_te, relation_phonetic = exact
     return PathOut(
         found=True,
         nodes=nodes,
