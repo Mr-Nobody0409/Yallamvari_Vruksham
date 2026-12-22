@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { api, errorText, fullName, type Stats } from "@/lib/api";
 import { usePrefs } from "@/lib/prefs";
 import { StarButton } from "@/components/StarButton";
@@ -10,7 +9,6 @@ import {
   IconArrowUpRight,
   IconFamily,
   IconPlus,
-  IconSearch,
   IconTree,
   IconUsers,
   TreeMark,
@@ -18,10 +16,8 @@ import {
 
 export default function DashboardPage() {
   const { t } = usePrefs();
-  const router = useRouter();
   const [stats, setStats] = useState<Stats | null>(null);
   const [error, setError] = useState("");
-  const [q, setQ] = useState("");
 
   const load = useCallback(async () => {
     try {
@@ -92,34 +88,11 @@ export default function DashboardPage() {
                 <IconTree size={16} />
                 {t("family.view_tree")}
               </Link>
-              <button type="button" className="btn-ghost" onClick={() => router.push("/search")}>
-                <IconSearch size={16} />
-                {t("nav.search")}
-              </button>
+
             </div>
           </div>
 
-          <form
-            className="relative w-full max-w-sm"
-            onSubmit={(e) => {
-              e.preventDefault();
-              router.push(`/search?q=${encodeURIComponent(q)}`);
-            }}
-          >
-            <p className="eyebrow mb-2">{t("dash.quick_search")}</p>
-            <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-black/30 px-3 py-2 transition focus-within:border-[#4ade80]/50">
-              <IconSearch size={16} className="text-[#4ade80]" />
-              <input
-                className="w-full bg-transparent text-sm text-[#eae6dc] outline-none placeholder:text-[#6b7382]"
-                placeholder={t("dash.quick_search_ph")}
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-              />
-              <button type="submit" className="text-[11px] font-semibold uppercase tracking-widest text-[#4ade80]">
-                ↵
-              </button>
-            </div>
-          </form>
+
         </div>
       </section>
 

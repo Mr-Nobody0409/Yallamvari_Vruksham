@@ -5,7 +5,6 @@ import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePrefs } from "@/lib/prefs";
 import { api } from "@/lib/api";
-import { GlobalSearch } from "./GlobalSearch";
 import {
   IconArchive,
   IconChevronDown,
@@ -16,9 +15,10 @@ import {
   IconHome,
   IconLogout,
   IconMenu,
+  IconMoon,
   IconRoute,
-  IconSearch,
   IconSettings,
+  IconSun,
   IconTree,
   IconUsers,
   TreeMark,
@@ -43,20 +43,37 @@ const GROUPS: { title: string; keys: { href: string; key: string; icon: React.Re
     title: "nav.group.explore",
     keys: [
       { href: "/relationships", key: "nav.relationships", icon: <IconRoute />, hint: "Verified shortest path" },
-      { href: "/search", key: "nav.search", icon: <IconSearch />, hint: "Find anyone" },
     ],
   },
 ];
 
 const SIDEBAR_KEY = "ft_sidebar_collapsed";
 
+function ThemeToggle({ compact }: { compact: boolean }) {
+  const { theme, setTheme, t } = usePrefs();
+  const next = theme === "dark" ? "light" : "dark";
+  return (
+    <button
+      type="button"
+      onClick={() => setTheme(next)}
+      aria-label={next === "light" ? t("theme.to_light") : t("theme.to_dark")}
+      title={next === "light" ? t("theme.to_light") : t("theme.to_dark")}
+      className={`flex items-center gap-2 rounded-lg px-2 py-1 text-[11px] font-semibold text-[#7f879a] transition hover:text-[#eae6dc] ${
+        compact ? "justify-center" : ""
+      }`}
+    >
+      {theme === "dark" ? <IconSun size={15} /> : <IconMoon size={15} />}
+      {!compact && <span>{theme === "dark" ? t("theme.light") : t("theme.dark")}</span>}
+    </button>
+  );
+}
+
 export function Shell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { t, lang, setLang } = usePrefs();
+  const { t, theme, setTheme } = usePrefs();
   const [collapsed, setCollapsed] = useState(false);
   const [drawer, setDrawer] = useState(false);
-  const [searchOpen, setSearchOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -75,17 +92,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     setDrawer(false);
   }, [pathname]);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        setSearchOpen(true);
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
 
   const toggleCollapsed = useCallback(() => {
     setCollapsed((c) => {
@@ -191,24 +197,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
       <div className="mt-3 space-y-2 border-t border-white/8 pt-3">
         <div className={`flex items-center gap-1.5 ${compact ? "justify-center" : ""}`}>
-          <button
-            type="button"
-            onClick={() => setLang("en")}
-            className={`rounded-lg px-2 py-1 text-[11px] font-semibold transition ${
-              lang === "en" ? "bg-[#4ade80]/18 text-[#bbf7d0]" : "text-[#7f879a] hover:text-[#eae6dc]"
-            }`}
-          >
-            EN
-          </button>
-          <button
-            type="button"
-            onClick={() => setLang("te")}
-            className={`rounded-lg px-2 py-1 text-[11px] font-semibold transition ${
-              lang === "te" ? "bg-[#4ade80]/18 text-[#bbf7d0]" : "text-[#7f879a] hover:text-[#eae6dc]"
-            }`}
-          >
-            తె
-          </button>
+          <ThemeToggle compact={compact} />
           {!compact && (
             <span className="ml-auto flex items-center gap-1.5 text-[10px] text-[#6b7382]">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-400/80" />
@@ -279,38 +268,16 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <div className="ml-auto flex items-center gap-1.5">
               <button
                 type="button"
-                onClick={() => setSearchOpen(true)}
-                className="group flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-2.5 py-2 text-[#9aa1af] transition hover:border-[#4ade80]/40 hover:text-[#4ade80] sm:pr-2.5"
-                aria-label={t("nav.search")}
-                title={`${t("nav.search")} (Ctrl K)`}
+                onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+                className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-2.5 py-2 text-[#9aa1af] transition hover:border-[#4ade80]/40 hover:text-[#4ade80]"
+                aria-label={theme === "dark" ? t("theme.to_light") : t("theme.to_dark")}
+                title={theme === "dark" ? t("theme.to_light") : t("theme.to_dark")}
               >
-                <IconSearch size={17} />
-                <span className="hidden text-xs sm:inline">{t("common.search")}</span>
-                <kbd className="hidden rounded border border-white/10 bg-black/30 px-1.5 py-0.5 text-[9.5px] text-[#7f879a] sm:inline">
-                  ⌘K
-                </kbd>
+                {theme === "dark" ? <IconSun size={17} /> : <IconMoon size={17} />}
+                <span className="hidden text-xs sm:inline">
+                  {theme === "dark" ? t("theme.light") : t("theme.dark")}
+                </span>
               </button>
-
-              <div className="hidden items-center rounded-xl border border-white/10 bg-white/[0.03] p-0.5 sm:flex">
-                <button
-                  type="button"
-                  onClick={() => setLang("en")}
-                  className={`rounded-lg px-2 py-1 text-[11px] font-semibold transition ${
-                    lang === "en" ? "bg-[#4ade80]/18 text-[#bbf7d0]" : "text-[#7f879a] hover:text-[#eae6dc]"
-                  }`}
-                >
-                  EN
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setLang("te")}
-                  className={`rounded-lg px-2 py-1 text-[11px] font-semibold transition ${
-                    lang === "te" ? "bg-[#4ade80]/18 text-[#bbf7d0]" : "text-[#7f879a] hover:text-[#eae6dc]"
-                  }`}
-                >
-                  తె
-                </button>
-              </div>
 
               <div ref={menuRef} className="relative">
                 <button
@@ -384,7 +351,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
         <main className="relative mx-auto w-full max-w-[1440px] px-4 py-6 md:px-8 md:py-9">{children}</main>
       </div>
 
-      <GlobalSearch open={searchOpen} onClose={() => setSearchOpen(false)} />
     </div>
   );
 }

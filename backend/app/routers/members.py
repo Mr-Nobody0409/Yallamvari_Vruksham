@@ -48,9 +48,14 @@ def _family_data(db: Session) -> tuple[dict[int, int], dict[int, int]]:
         generation[mid] = gen
         return gen
 
-    for member in db.scalars(select(Member)):
-        resolve(member.id, set())
-    for _ in range(4):
+    member_ids = {m.id for m in db.scalars(select(Member))}
+    for mid in member_ids:
+        resolve(mid, set())
+    child_edges = [(rel.member_a_id, rel.member_b_id) for rel in rels if rel.rel_type == "parent_child"]
+    # Spouses share a row and a child sits one row below each parent. Run both
+    # rules until stable so a late-added spouse cannot leave a child on the
+    # mother's row.
+    for _ in range(len(member_ids) + 3):
         changed = False
         for rel in rels:
             if rel.rel_type != "spouse":
@@ -59,6 +64,11 @@ def _family_data(db: Session) -> tuple[dict[int, int], dict[int, int]]:
             gb = generation.get(rel.member_b_id, 0)
             if ga != gb:
                 generation[rel.member_a_id] = generation[rel.member_b_id] = max(ga, gb)
+                changed = True
+        for parent_id, child_id in child_edges:
+            want = generation.get(parent_id, 0) + 1
+            if generation.get(child_id, 0) < want:
+                generation[child_id] = want
                 changed = True
         if not changed:
             break
@@ -209,5 +219,17 @@ def delete_member(member_id: int, db: Session = Depends(get_session)):
     member = _get(db, member_id)
     for family in db.scalars(select(Family).where(Family.root_member_id == member_id)):
         family.root_member_id = None
+    # Some databases run without foreign key checks, so clear the rows that
+    # point at this member before the member row goes away.
+    for link in db.scalars(select(FamilyMember).where(FamilyMember.member_id == member_id)):
+        db.delete(link)
+    for rel in db.scalars(
+        select(Relationship).where(
+            or_(Relationship.member_a_id == member_id, Relationship.member_b_id == member_id)
+        )
+    ):
+        db.delete(rel)
+    for rel in db.scalars(select(Relationship).where(Relationship.co_parent_id == member_id)):
+        rel.co_parent_id = None
     db.delete(member)
     db.commit()

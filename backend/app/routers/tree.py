@@ -36,8 +36,17 @@ def _generation_map(member_ids: set[int], rels: list[Relationship]) -> dict[int,
     for mid in member_ids:
         resolve(mid, set())
 
-    # A husband and wife share one row.
-    for _ in range(4):
+    child_edges = [
+        (rel.member_a_id, rel.member_b_id)
+        for rel in rels
+        if rel.rel_type == "parent_child"
+    ]
+
+    # Two rules settle the rows: a husband and wife share a row, and a child
+    # sits one row below every parent. A new spouse can lift a person to a new
+    # row, so run both rules until nothing moves. Without this a child of a
+    # late-added spouse stays on the mother's row and the tree looks jumbled.
+    for _ in range(len(member_ids) + 3):
         changed = False
         for rel in rels:
             if rel.rel_type != "spouse":
@@ -48,6 +57,13 @@ def _generation_map(member_ids: set[int], rels: list[Relationship]) -> dict[int,
             ga, gb = generation.get(a, 0), generation.get(b, 0)
             if ga != gb:
                 generation[a] = generation[b] = max(ga, gb)
+                changed = True
+        for parent_id, child_id in child_edges:
+            if parent_id not in member_ids or child_id not in member_ids:
+                continue
+            want = generation.get(parent_id, 0) + 1
+            if generation.get(child_id, 0) < want:
+                generation[child_id] = want
                 changed = True
         if not changed:
             break

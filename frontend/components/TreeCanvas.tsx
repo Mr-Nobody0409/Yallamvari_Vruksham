@@ -4,15 +4,15 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { genderHex, type TreeData } from "@/lib/api";
 import { usePrefs } from "@/lib/prefs";
 
-const NODE_W = 176;
-const NODE_H = 160;
-const GAP_X = 38;
-const UNIT_GAP = 34;
-const GAP_Y = 128;
-const PAD = 64;
-const R = 31;
+const NODE_W = 204;
+const NODE_H = 190;
+const GAP_X = 42;
+const UNIT_GAP = 38;
+const GAP_Y = 136;
+const PAD = 68;
+const R = 35;
 const CX = NODE_W / 2;
-const CY = 39;
+const CY = 43;
 
 type View = { tx: number; ty: number; scale: number };
 type Pos = { x: number; y: number };
@@ -30,7 +30,31 @@ export function TreeCanvas({
   arrange?: boolean;
   onMove?: (id: number, generation: number) => void;
 }) {
-  const { t } = usePrefs();
+  const { t, theme } = usePrefs();
+  const palette =
+    theme === "light"
+      ? {
+          frame: "#ffffff",
+          frameBorder: "rgba(15,40,25,0.12)",
+          dot: "rgba(34,197,94,0.22)",
+          nodeAlive: "#ffffff",
+          nodeDead: "#f1f3f1",
+          name: "#13251a",
+          meta: "#4f5d55",
+          tiny: "#5f7d6a",
+          edge: "#587a63",
+        }
+      : {
+          frame: "#08100b",
+          frameBorder: "rgba(255,255,255,0.10)",
+          dot: "rgba(74,222,128,0.10)",
+          nodeAlive: "#0e1a12",
+          nodeDead: "#121416",
+          name: "#e8f5ec",
+          meta: "#98a0ae",
+          tiny: "#6f8a78",
+          edge: "#7d9a86",
+        };
   const [view, setView] = useState<View>({ tx: 0, ty: 0, scale: 1 });
   const [dragMember, setDragMember] = useState<{ id: number; gen: number } | null>(null);
   const [hiddenSpouse, setHiddenSpouse] = useState<Set<number>>(new Set());
@@ -188,8 +212,14 @@ export function TreeCanvas({
   };
 
   return (
-    <div className="relative overflow-hidden rounded-2xl border border-white/10 bg-[#08100b]/85 shadow-2xl">
-      <div className="absolute right-3 top-3 z-10 flex gap-1 rounded-xl border border-white/10 bg-[#08100b]/90 p-1 backdrop-blur">
+    <div
+      className="relative overflow-hidden rounded-2xl border shadow-2xl"
+      style={{ backgroundColor: palette.frame, borderColor: palette.frameBorder }}
+    >
+      <div
+        className="absolute right-3 top-3 z-10 flex gap-1 rounded-xl border p-1 backdrop-blur"
+        style={{ backgroundColor: palette.frame, borderColor: palette.frameBorder }}
+      >
         <button type="button" className="btn-ghost px-2.5 text-[#a1a8b5]" onClick={() => zoom(1.2)} aria-label={t("tree.zoom_in")}>
           +
         </button>
@@ -221,9 +251,8 @@ export function TreeCanvas({
         ref={wrapRef}
         className="cursor-grab touch-none select-none active:cursor-grabbing"
         style={{
-          backgroundImage:
-            "radial-gradient(circle, rgba(74,222,128,0.10) 1px, transparent 1px)",
-          backgroundSize: "24px 24px",
+          backgroundImage: `radial-gradient(circle, ${palette.dot} 1px, transparent 1px)`,
+          backgroundSize: "26px 26px",
         }}
         onPointerDown={(e) => {
           drag.current = { x: e.clientX, y: e.clientY, tx: view.tx, ty: view.ty, moved: 0 };
@@ -314,13 +343,13 @@ export function TreeCanvas({
               return (
                 <g key={`pc-${childId}`}>
                   {parentPos.length > 1 && (
-                    <circle cx={startX} cy={startY} r={3.2} fill="#7d9a86" />
+                    <circle cx={startX} cy={startY} r={3.4} fill={palette.edge} />
                   )}
                   <path
                     d={d}
                     fill="none"
-                    stroke="#7d9a86"
-                    strokeWidth={1.8}
+                    stroke={palette.edge}
+                    strokeWidth={1.9}
                     strokeDasharray={data.edges.some((e) => e.rel_type === "parent_child" && e.to_id === childId && e.is_adopted) ? "6 5" : undefined}
                   />
                   <path
@@ -409,12 +438,12 @@ export function TreeCanvas({
                     cx={CX}
                     cy={CY}
                     r={R}
-                    fill={node.is_alive ? "#0e1a12" : "#121416"}
+                    fill={node.is_alive ? palette.nodeAlive : palette.nodeDead}
                     stroke={tone}
                     strokeWidth={3}
                     opacity={node.is_alive ? 1 : 0.8}
                   />
-                  <text x={CX} y={CY + 5} fontSize={17} fontWeight={600} fill={tone} textAnchor="middle">
+                  <text x={CX} y={CY + 6} fontSize={19} fontWeight={700} fill={tone} textAnchor="middle">
                     {node.name.slice(0, 1).toUpperCase()}
                   </text>
                   <text
@@ -431,28 +460,28 @@ export function TreeCanvas({
                       ⚑
                     </text>
                   )}
-                  <text x={CX} y={88} fontSize={12.5} fontWeight={600} fill="#e8f5ec" textAnchor="middle">
+                  <text x={CX} y={100} fontSize={15} fontWeight={600} fill={palette.name} textAnchor="middle">
                     {node.name.length > 18 ? node.name.slice(0, 17) + "…" : node.name}
                   </text>
-                  <text x={CX} y={104} fontSize={10} fill="#98a0ae" textAnchor="middle">
-                    {[node.surname, node.village].filter(Boolean).join(" · ").slice(0, 24) || "—"}
+                  <text x={CX} y={120} fontSize={12} fill={palette.meta} textAnchor="middle">
+                    {[node.surname, node.village].filter(Boolean).join(" · ").slice(0, 26) || "—"}
                   </text>
                   {node.married_from && (
-                    <text x={CX} y={119} fontSize={9.5} fill="#8fc9a8" textAnchor="middle">
-                      ⌂ {node.married_from.slice(0, 21)}
+                    <text x={CX} y={138} fontSize={11} fill="#3f8f63" textAnchor="middle">
+                      ⌂ {node.married_from.slice(0, 22)}
                     </text>
                   )}
                   {node.married_to && (
-                    <text x={CX} y={132} fontSize={9.5} fill="#f9a8d4" textAnchor="middle">
-                      → {node.married_to.slice(0, 21)}
+                    <text x={CX} y={155} fontSize={11} fill="#c0568d" textAnchor="middle">
+                      → {node.married_to.slice(0, 22)}
                     </text>
                   )}
-                  <text x={CX} y={146} fontSize={8} fill="#6f8a78" letterSpacing={0.7} textAnchor="middle">
+                  <text x={CX} y={172} fontSize={9.5} fill={palette.tiny} letterSpacing={0.7} textAnchor="middle">
                     {t("tree.generation_short").toUpperCase()} {node.generation + 1}
                     {node.birth_order ? ` · #${node.birth_order}` : ""}
                   </text>
                   {node.is_adopted && (
-                    <text x={CX} y={157} fontSize={8.5} fill="#c4b5fd" textAnchor="middle">
+                    <text x={CX} y={186} fontSize={10} fill="#7c5cd6" textAnchor="middle">
                       {t("member.adopted")}
                     </text>
                   )}

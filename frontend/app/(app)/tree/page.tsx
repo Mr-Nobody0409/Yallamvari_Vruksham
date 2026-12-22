@@ -5,9 +5,8 @@ import { useRouter } from "next/navigation";
 import { api, errorText, type Family, type MemberDetail, type TreeData } from "@/lib/api";
 import { usePrefs } from "@/lib/prefs";
 import { TreeCanvas } from "@/components/TreeCanvas";
-import { SurnameModal } from "@/components/SurnameModal";
 import { StarButton } from "@/components/StarButton";
-import { IconArrange, IconSearch, IconTree, TreeMark } from "@/components/icons";
+import { IconArrange, IconTree, TreeMark } from "@/components/icons";
 
 type Mode = "full" | "family";
 
@@ -18,7 +17,6 @@ export default function TreePage() {
   const [familyId, setFamilyId] = useState<number | null>(null);
   const [mode, setMode] = useState<Mode>("full");
   const [tree, setTree] = useState<TreeData | null>(null);
-  const [surnameOpen, setSurnameOpen] = useState(false);
   const [arrange, setArrange] = useState(false);
   const [error, setError] = useState("");
 
@@ -127,10 +125,6 @@ export default function TreePage() {
           <p className="mt-1 text-sm text-[#8b93a3]">{t("tree.back_links")}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button type="button" className="btn-outline" onClick={() => setSurnameOpen(true)}>
-            <IconSearch size={15} />
-            {t("tree.surname")}
-          </button>
           <button
             type="button"
             className={`btn-outline ${arrange ? "border-[#4ade80]/60 text-[#4ade80]" : ""}`}
@@ -282,7 +276,6 @@ export default function TreePage() {
         <p className="text-sm text-[#8b93a3]">{t("common.loading")}</p>
       )}
 
-      {surnameOpen && <SurnameModal onClose={() => setSurnameOpen(false)} />}
     </div>
   );
 }

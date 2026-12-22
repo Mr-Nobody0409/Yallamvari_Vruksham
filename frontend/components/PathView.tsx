@@ -6,10 +6,10 @@ import { genderHex } from "@/lib/api";
 import { usePrefs } from "@/lib/prefs";
 import { IconRoute } from "./icons";
 
-const BOX_W = 150;
-const BOX_H = 58;
-const ROW_H = 132;
-const COL_W = 190;
+const BOX_W = 112;
+const BOX_H = 44;
+const ROW_H = 96;
+const COL_W = 136;
 
 const STEP_WORD: Record<string, string> = {
   parent: "Parent",
@@ -20,7 +20,12 @@ const STEP_WORD: Record<string, string> = {
 
 /** Show only the chain of the path as a small tree, one row per generation. */
 export function PathView({ result }: { result: PathResult }) {
-  const { t, intercasteHex } = usePrefs();
+  const { t, intercasteHex, theme } = usePrefs();
+  const light = theme === "light";
+  const boxFill = light ? "#ffffff" : "#0c1410";
+  const edgeFill = light ? "#eef6f0" : "#0f1c13";
+  const nameFill = light ? "#16241b" : "#e8f5ec";
+  const metaFill = light ? "#5f6b64" : "#98a0ae";
 
   if (!result.found) {
     return (
@@ -41,15 +46,15 @@ export function PathView({ result }: { result: PathResult }) {
   const top = Math.max(...levels);
   const bottom = Math.min(...levels);
   const rows = top - bottom + 1;
-  const width = Math.max(420, result.nodes.length * COL_W);
-  const height = rows * ROW_H + 30;
+  const width = Math.max(300, result.nodes.length * COL_W);
+  const height = rows * ROW_H + 20;
 
   const points = result.nodes.map((node, i) => {
     const lvl = levels[i] ?? 0;
     return {
       node,
-      x: 70 + i * ((width - 140) / Math.max(1, result.nodes.length - 1)),
-      y: 40 + (top - lvl) * ROW_H + BOX_H / 2,
+      x: 58 + i * ((width - 116) / Math.max(1, result.nodes.length - 1)),
+      y: 26 + (top - lvl) * ROW_H + BOX_H / 2,
     };
   });
 
@@ -73,8 +78,11 @@ export function PathView({ result }: { result: PathResult }) {
         </div>
       )}
 
-      <div className="overflow-x-auto rounded-xl border border-white/8 bg-[#08100b]/70">
-        <svg viewBox={`0 0 ${width} ${height}`} className="h-auto w-full" style={{ minWidth: width / 1.6 }}>
+      <div
+        className="max-w-xl overflow-x-auto rounded-xl border border-white/8"
+        style={{ backgroundColor: light ? "rgba(16,40,25,0.03)" : "rgba(8,16,11,0.7)" }}
+      >
+        <svg viewBox={`0 0 ${width} ${height}`} className="h-auto w-full" role="img" aria-label={t("rel.result")}>
           {points.map((point, i) => {
             const next = points[i + 1];
             if (!next) return null;
@@ -94,16 +102,16 @@ export function PathView({ result }: { result: PathResult }) {
                   strokeDasharray={step?.is_intercaste ? "8 5" : undefined}
                 />
                 <rect
-                  x={midX - 26}
-                  y={midY - 9}
-                  width={52}
-                  height={18}
-                  rx={9}
-                  fill="#0b120e"
+                  x={midX - 25}
+                  y={midY - 8}
+                  width={50}
+                  height={16}
+                  rx={8}
+                  fill={light ? "#ffffff" : "#0b120e"}
                   stroke={stroke}
                   strokeWidth={1}
                 />
-                <text x={midX} y={midY + 4} fontSize={9.5} fill={stroke} textAnchor="middle">
+                <text x={midX} y={midY + 4} fontSize={9} fill={stroke} textAnchor="middle">
                   {STEP_WORD[step?.rel_type ?? ""] ?? ""}
                 </text>
               </g>
@@ -118,16 +126,16 @@ export function PathView({ result }: { result: PathResult }) {
                 <rect
                   width={BOX_W}
                   height={BOX_H}
-                  rx={12}
-                  fill={isEdge ? "#0f1c13" : "#0c1410"}
+                  rx={10}
+                  fill={isEdge ? edgeFill : boxFill}
                   stroke={tone}
                   strokeWidth={isEdge ? 2 : 1.2}
                 />
-                <text x={12} y={24} fontSize={11.5} fontWeight={600} fill="#e8f5ec">
-                  {(node.name.length > 18 ? node.name.slice(0, 17) + "…" : node.name)}
+                <text x={9} y={18} fontSize={9.5} fontWeight={600} fill={nameFill}>
+                  {(node.name.length > 14 ? node.name.slice(0, 13) + "…" : node.name)}
                 </text>
-                <text x={12} y={40} fontSize={9.5} fill="#98a0ae">
-                  {[node.surname, node.village].filter(Boolean).join(" · ").slice(0, 24) || "—"}
+                <text x={9} y={31} fontSize={7.5} fill={metaFill}>
+                  {[node.surname, node.village].filter(Boolean).join(" · ").slice(0, 20) || "—"}
                 </text>
               </g>
             );
@@ -147,17 +155,6 @@ export function PathView({ result }: { result: PathResult }) {
         ))}
       </div>
 
-      <p className="mt-3 text-[11px] text-[#6f7787]">
-        {t("rel.source")}{" "}
-        <a
-          href="https://telugusampada.com"
-          target="_blank"
-          rel="noreferrer"
-          className="link"
-        >
-          telugusampada.com
-        </a>
-      </p>
     </div>
   );
 }

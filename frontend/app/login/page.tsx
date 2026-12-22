@@ -8,7 +8,7 @@ import { TreeMark } from "@/components/icons";
 
 export default function LoginPage() {
   const router = useRouter();
-  const { t, lang, setLang } = usePrefs();
+  const { t, theme, setTheme } = usePrefs();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -88,22 +88,13 @@ export default function LoginPage() {
                 <p className="text-[10px] tracking-widest text-[#7f879a]">{t("app.tagline")}</p>
               </div>
             </div>
-            <div className="flex items-center rounded-lg border border-white/10 p-0.5 text-[11px]">
-              <button
-                type="button"
-                onClick={() => setLang("en")}
-                className={`rounded px-2 py-1 ${lang === "en" ? "bg-[#4ade80]/18 text-[#bbf7d0]" : "text-[#7f879a]"}`}
-              >
-                EN
-              </button>
-              <button
-                type="button"
-                onClick={() => setLang("te")}
-                className={`rounded px-2 py-1 ${lang === "te" ? "bg-[#4ade80]/18 text-[#bbf7d0]" : "text-[#7f879a]"}`}
-              >
-                తె
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+              className="rounded-lg border border-white/10 px-2.5 py-1 text-[11px] text-[#a1a8b5] transition hover:text-[#eae6dc]"
+            >
+              {theme === "dark" ? t("theme.light") : t("theme.dark")}
+            </button>
           </div>
 
           <div className="rise rounded-2xl border border-white/10 bg-[#0d1016]/80 p-7 shadow-2xl backdrop-blur-xl">

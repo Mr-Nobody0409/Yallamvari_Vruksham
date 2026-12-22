@@ -6,7 +6,7 @@ import { usePrefs } from "@/lib/prefs";
 import { IconSettings } from "@/components/icons";
 
 export default function SettingsPage() {
-  const { t, lang, setLang, intercasteColor, setIntercasteColor, intercasteHex } = usePrefs();
+  const { t, theme, setTheme, intercasteColor, setIntercasteColor, intercasteHex } = usePrefs();
   const [username, setUsername] = useState("");
   const [error, setError] = useState("");
 
@@ -27,15 +27,16 @@ export default function SettingsPage() {
       {error && <p className="field-error">{error}</p>}
 
       <section className="panel">
-        <h2 className="display mb-3 text-lg text-[#e6efe9]">{t("settings.language")}</h2>
+        <h2 className="display mb-3 text-lg text-[#e6efe9]">{t("settings.theme")}</h2>
         <div className="flex gap-2">
-          <button type="button" onClick={() => setLang("en")} className={lang === "en" ? "btn-primary" : "btn-outline"}>
-            {t("settings.english")}
+          <button type="button" onClick={() => setTheme("dark")} className={theme === "dark" ? "btn-primary" : "btn-outline"}>
+            {t("theme.dark")}
           </button>
-          <button type="button" onClick={() => setLang("te")} className={lang === "te" ? "btn-primary" : "btn-outline"}>
-            {t("settings.telugu")}
+          <button type="button" onClick={() => setTheme("light")} className={theme === "light" ? "btn-primary" : "btn-outline"}>
+            {t("theme.light")}
           </button>
         </div>
+        <p className="mt-2 text-xs text-[#7f879a]">{t("settings.theme_hint")}</p>
       </section>
 
       <section className="panel">

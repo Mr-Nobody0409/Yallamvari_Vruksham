@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import { IconClose } from "./icons";
 
 export function Modal({
@@ -11,6 +12,14 @@ export function Modal({
   onClose: () => void;
   children: React.ReactNode;
 }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/70 p-4 py-16 backdrop-blur-sm"
@@ -18,7 +27,12 @@ export function Modal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="pop w-full max-w-lg overflow-hidden rounded-2xl border border-white/10 bg-[#0e1118] shadow-2xl">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        className="pop w-full max-w-lg overflow-hidden rounded-2xl border border-white/10 bg-[#0e1118] shadow-2xl"
+      >
         <div className="flex items-center justify-between border-b border-white/8 px-5 py-3.5">
           <h2 className="display text-lg text-[#e8f5ec]">{title}</h2>
           <button
