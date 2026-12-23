@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { fullName, genderHex, type MemberBrief } from "@/lib/api";
 import { usePrefs } from "@/lib/prefs";
 import { IconClose, IconSearch } from "./icons";
@@ -24,7 +24,9 @@ export function MemberPicker({
   const { t } = usePrefs();
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(0);
   const boxRef = useRef<HTMLDivElement>(null);
+  const listId = useId();
 
   const selected = members.find((m) => String(m.id) === value) ?? null;
 
@@ -48,6 +50,56 @@ export function MemberPicker({
       .sort((a, b) => b.generation - a.generation || b.id - a.id)
       .slice(0, MAX_ROWS);
   }, [members, q]);
+
+  const showList = open && !selected;
+
+  useEffect(() => {
+    setActive(0);
+  }, [q, open]);
+
+  useEffect(() => {
+    if (!showList || rows.length === 0) return;
+    const el = document.getElementById(`${listId}-${rows[active]?.id}`);
+    el?.scrollIntoView({ block: "nearest" });
+  }, [active, listId, rows, showList]);
+
+  function choose(m: MemberBrief) {
+    onChange(String(m.id));
+    setOpen(false);
+    setQ("");
+  }
+
+  function onKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
+    if (e.key === "Escape") {
+      setOpen(false);
+      return;
+    }
+    if (!showList) {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        setOpen(true);
+      }
+      return;
+    }
+    if (rows.length === 0) return;
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setActive((i) => (i + 1) % rows.length);
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setActive((i) => (i - 1 + rows.length) % rows.length);
+    } else if (e.key === "Home") {
+      e.preventDefault();
+      setActive(0);
+    } else if (e.key === "End") {
+      e.preventDefault();
+      setActive(rows.length - 1);
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      const pick = rows[Math.min(active, rows.length - 1)];
+      if (pick) choose(pick);
+    }
+  }
 
   return (
     <div ref={boxRef} className="relative">
@@ -86,26 +138,44 @@ export function MemberPicker({
             }}
             onFocus={() => setOpen(true)}
             onClick={() => setOpen(true)}
+            onKeyDown={onKeyDown}
             placeholder={placeholder ?? t("member.search_member")}
             autoComplete="off"
+            role="combobox"
+            aria-expanded={showList}
+            aria-controls={listId}
+            aria-autocomplete="list"
+            aria-activedescendant={
+              showList && rows[active] ? `${listId}-${rows[active].id}` : undefined
+            }
           />
         </div>
       )}
 
-      {open && !selected && (
-        <ul className="pop absolute inset-x-0 top-[calc(100%+6px)] z-30 max-h-64 overflow-y-auto rounded-xl border border-white/10 bg-[#0b120e] p-1 shadow-2xl">
+      {showList && (
+        <ul
+          id={listId}
+          role="listbox"
+          aria-label={t("member.select_related")}
+          className="pop absolute inset-x-0 top-[calc(100%+6px)] z-30 max-h-64 overflow-y-auto rounded-xl border border-white/10 bg-[#0b120e] p-1 shadow-2xl"
+        >
           {rows.length === 0 ? (
-            <li className="px-3 py-2 text-xs text-[#7f879a]">{t("search.no_results")}</li>
+            <li className="px-3 py-2 text-xs text-[#7f879a]" role="presentation">
+              {t("search.no_results")}
+            </li>
           ) : (
-            rows.map((m) => (
-              <li key={m.id}>
+            rows.map((m, index) => (
+              <li key={m.id} role="presentation">
                 <button
                   type="button"
-                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left transition hover:bg-white/6"
-                  onClick={() => {
-                    onChange(String(m.id));
-                    setOpen(false);
-                  }}
+                  id={`${listId}-${m.id}`}
+                  role="option"
+                  aria-selected={index === active}
+                  className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left transition ${
+                    index === active ? "bg-white/8" : "hover:bg-white/6"
+                  }`}
+                  onMouseEnter={() => setActive(index)}
+                  onClick={() => choose(m)}
                 >
                   <span
                     className="h-2 w-2 shrink-0 rounded-full"
@@ -120,7 +190,9 @@ export function MemberPicker({
             ))
           )}
           {q.trim() === "" && (
-            <li className="px-3 pb-1.5 pt-1 text-[10.5px] text-[#5f6674]">{t("member.picker_hint")}</li>
+            <li className="px-3 pb-1.5 pt-1 text-[10.5px] text-[#5f6674]" role="presentation">
+              {t("member.picker_hint")}
+            </li>
           )}
         </ul>
       )}

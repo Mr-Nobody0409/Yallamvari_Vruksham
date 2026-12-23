@@ -5,7 +5,7 @@ from collections import defaultdict, deque
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .kinship import relation_labels, sibling_labels
+from .kinship import relation_labels
 from .models import Member, Relationship
 from .schemas import MemberBrief, PathOut, PathStep
 
@@ -73,6 +73,8 @@ def path_to_out(db: Session, start: int, edges: list[Relationship] | None) -> Pa
     node_ids = _edge_nodes(start, edges)
     people = {m.id: m for m in db.scalars(select(Member).where(Member.id.in_(node_ids)))} if node_ids else {}
     nodes = [MemberBrief.model_validate(people[i]) for i in node_ids if i in people]
+    genders = [people[i].gender if i in people else "" for i in node_ids]
+    orders = [people[i].birth_order if i in people else 0 for i in node_ids]
     steps: list[PathStep] = []
     directions: list[str] = []
     cur = start
@@ -81,7 +83,12 @@ def path_to_out(db: Session, start: int, edges: list[Relationship] | None) -> Pa
         a, b = people.get(cur), people.get(nxt)
         direction = _direction(rel, cur)
         directions.append(direction)
-        step_en, _, step_phonetic = relation_labels([direction], b.gender if b else "")
+        step_en, _, step_phonetic = relation_labels(
+            [direction],
+            b.gender if b else "",
+            [a.gender if a else "", b.gender if b else ""],
+            [a.birth_order if a else 0, b.birth_order if b else 0],
+        )
         steps.append(
             PathStep(
                 from_id=cur,
@@ -103,15 +110,8 @@ def path_to_out(db: Session, start: int, edges: list[Relationship] | None) -> Pa
         cur = nxt
     end = people.get(node_ids[-1]) if node_ids else None
     relation_en, relation_te, relation_phonetic = relation_labels(
-        directions, end.gender if end else ""
+        directions, end.gender if end else "", genders, orders
     )
-    if tuple(directions) == ("parent", "child") and end is not None:
-        start_person = people.get(start)
-        exact = sibling_labels(
-            start_person.birth_order if start_person else 0, end.birth_order, end.gender
-        )
-        if exact:
-            relation_en, relation_te, relation_phonetic = exact
     return PathOut(
         found=True,
         nodes=nodes,
@@ -128,7 +128,9 @@ def shortest_path(db: Session, start: int, goal: int, adj=None) -> PathOut:
         member = db.get(Member, start)
         if not member:
             return PathOut(found=False, note="Member not found.")
-        relation_en, relation_te, relation_phonetic = relation_labels([], member.gender)
+        relation_en, relation_te, relation_phonetic = relation_labels(
+            [], member.gender, [member.gender], [member.birth_order]
+        )
         return PathOut(
             found=True,
             nodes=[MemberBrief.model_validate(member)],

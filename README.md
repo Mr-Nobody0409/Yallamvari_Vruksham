@@ -19,9 +19,26 @@ head carries a star mark.
 
 **https://family-tree-web-zr0i.onrender.com**
 
-Hosted on Render (free plan): one Docker web service for Next.js, one for FastAPI,
-and one Render PostgreSQL database. The site is private; sign in with the owner
-account. Free services sleep after idle, so the first visit can take about 40 s.
+Hosted on Render: one Docker web service for Next.js, one for FastAPI,
+and one PostgreSQL database. The site is private; sign in with the owner
+account. Free web services sleep after idle, so the first visit can take about 40 s.
+
+### Keep the database permanent
+
+A Render free PostgreSQL database is deleted about 30 days after you create it.
+To keep years of family data, pick one of these two paths:
+
+1. **Upgrade the Render database (easiest).** Render dashboard → the PostgreSQL
+   service → Settings → change the plan from Free to a paid plan (Starter or
+   higher). The database then has no expiry date. Also move both web services
+   off the Free plan if you do not want the 40 s cold start.
+2. **Move to a database that does not expire.** Create a free Neon or Supabase
+   PostgreSQL project, copy its connection string, and set it as `DATABASE_URL`
+   on the `family-tree-api` service. Redeploy the API. Free Neon projects do
+   not expire from age alone.
+
+Before any change, download a JSON backup from `/backup`. After the change,
+check `GET /api/health` and sign in once.
 
 ## Architecture
 
@@ -81,7 +98,7 @@ Tables are created at startup by `backend/app/init_db.py` (`create_all`, idempot
 1. Load all relationship rows into an undirected adjacency list: `a→b`, `b→a`.
 2. BFS from the start member to the target member. First time the queue reaches the target, walk back through `prev` to get the edge sequence.
 3. Return the ordered people plus one step per edge, with `is_intercaste` copied from the database row. No inference, no guessed links.
-4. Turn the direction list into an Andhra-style Telugu relation name (`backend/app/kinship.py`), for example Naanna, Amma, Baava, Maradalu or Menalludu, and show both the Telugu script and the phonetic spelling.
+4. Turn the direction list into an Andhra-style Telugu relation name (`backend/app/kinship.py`), for example Naanna, Amma, Baava, Maradalu or Menalludu, and show both the Telugu script and the phonetic spelling. The name uses the gender of the people on the path, the side of the family (father's side or mother's side) and the saved birth order. The children of a father's brother and of a mother's sister are brothers and sisters. The children of a father's sister and of a mother's brother are Bava and Maradalu (cross-cousins).
 5. Family connection: BFS from all members of family A at once to any member of family B. Shared members return a zero-step link.
 6. Surname analysis: group families and members by the surnames you type, then run the same BFS between each pair of groups.
 
@@ -143,7 +160,7 @@ render.yaml  docker-compose.yml  .env.example  README.md
 | GET | `/api/photos/{id}/image` | serve the stored image (auth required) |
 | PATCH/DELETE | `/api/photos/{id}` | rename caption / delete |
 | GET | `/api/backup/export?format=json\|csv` | full export |
-| POST | `/api/backup/import?mode=merge\|replace` | JSON restore with validation |
+| POST | `/api/backup/import?mode=merge\|replace` | JSON restore. The whole file is checked before any row is deleted or added. Replace mode runs in one transaction, so a bad file keeps the old data. Duplicate links are skipped. |
 | GET | `/api/health` | open health check |
 
 ## Environment variables

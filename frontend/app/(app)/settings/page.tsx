@@ -6,7 +6,8 @@ import { usePrefs } from "@/lib/prefs";
 import { IconSettings } from "@/components/icons";
 
 export default function SettingsPage() {
-  const { t, theme, setTheme, intercasteColor, setIntercasteColor, intercasteHex } = usePrefs();
+  const { t, lang, setLang, theme, setTheme, intercasteColor, setIntercasteColor, intercasteHex } =
+    usePrefs();
   const [username, setUsername] = useState("");
   const [error, setError] = useState("");
 
@@ -25,6 +26,28 @@ export default function SettingsPage() {
       </div>
 
       {error && <p className="field-error">{error}</p>}
+
+      <section className="panel">
+        <h2 className="display mb-3 text-lg text-[#e6efe9]">{t("settings.language")}</h2>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => setLang("en")}
+            className={lang === "en" ? "btn-primary" : "btn-outline"}
+            aria-pressed={lang === "en"}
+          >
+            {t("settings.english")}
+          </button>
+          <button
+            type="button"
+            onClick={() => setLang("te")}
+            className={lang === "te" ? "btn-primary" : "btn-outline"}
+            aria-pressed={lang === "te"}
+          >
+            {t("settings.telugu")}
+          </button>
+        </div>
+      </section>
 
       <section className="panel">
         <h2 className="display mb-3 text-lg text-[#e6efe9]">{t("settings.theme")}</h2>

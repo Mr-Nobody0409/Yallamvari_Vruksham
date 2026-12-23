@@ -71,7 +71,7 @@ function ThemeToggle({ compact }: { compact: boolean }) {
 export function Shell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { t, theme, setTheme } = usePrefs();
+  const { t, lang, setLang, theme, setTheme } = usePrefs();
   const [collapsed, setCollapsed] = useState(false);
   const [drawer, setDrawer] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -266,6 +266,15 @@ export function Shell({ children }: { children: React.ReactNode }) {
             </div>
 
             <div className="ml-auto flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setLang(lang === "en" ? "te" : "en")}
+                className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-2.5 py-2 text-xs font-semibold text-[#9aa1af] transition hover:border-[#4ade80]/40 hover:text-[#4ade80]"
+                aria-label={lang === "en" ? t("settings.telugu") : t("settings.english")}
+                title={lang === "en" ? t("settings.telugu") : t("settings.english")}
+              >
+                {lang === "en" ? "తెలు" : "EN"}
+              </button>
               <button
                 type="button"
                 onClick={() => setTheme(theme === "dark" ? "light" : "dark")}

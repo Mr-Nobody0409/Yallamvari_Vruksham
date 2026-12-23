@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { translate } from "./i18n";
+import { translate, type Lang } from "./i18n";
 
 export type IntercasteColor = "amber" | "purple";
 export type Theme = "dark" | "light";
@@ -13,8 +13,10 @@ export const INTERCASTE_HEX: Record<IntercasteColor, string> = {
 
 type Prefs = {
   theme: Theme;
+  lang: Lang;
   intercasteColor: IntercasteColor;
   setTheme: (theme: Theme) => void;
+  setLang: (lang: Lang) => void;
   setIntercasteColor: (color: IntercasteColor) => void;
   t: (key: string) => string;
   intercasteHex: string;
@@ -25,6 +27,7 @@ const KEY = "ft_prefs";
 
 export function PrefsProvider({ children }: { children: React.ReactNode }) {
   const [theme, setThemeState] = useState<Theme>("dark");
+  const [lang, setLangState] = useState<Lang>("en");
   const [intercasteColor, setColorState] = useState<IntercasteColor>("amber");
 
   useEffect(() => {
@@ -35,6 +38,7 @@ export function PrefsProvider({ children }: { children: React.ReactNode }) {
         // No choice saved yet: follow the operating system like the head script.
         setThemeState(window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
       }
+      if (saved.lang === "te" || saved.lang === "en") setLangState(saved.lang);
       if (saved.intercasteColor === "purple" || saved.intercasteColor === "amber")
         setColorState(saved.intercasteColor);
     } catch {
@@ -45,20 +49,24 @@ export function PrefsProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     document.documentElement.style.colorScheme = theme;
-    localStorage.setItem(KEY, JSON.stringify({ theme, intercasteColor }));
+    document.documentElement.lang = lang;
+    localStorage.setItem(KEY, JSON.stringify({ theme, lang, intercasteColor }));
     document.documentElement.style.setProperty("--intercaste", INTERCASTE_HEX[intercasteColor]);
-  }, [theme, intercasteColor]);
+  }, [theme, lang, intercasteColor]);
 
   const setTheme = useCallback((value: Theme) => setThemeState(value), []);
+  const setLang = useCallback((value: Lang) => setLangState(value), []);
   const setIntercasteColor = useCallback((c: IntercasteColor) => setColorState(c), []);
-  const t = useCallback((key: string) => translate("en", key), []);
+  const t = useCallback((key: string) => translate(lang, key), [lang]);
 
   return (
     <Ctx.Provider
       value={{
         theme,
+        lang,
         intercasteColor,
         setTheme,
+        setLang,
         setIntercasteColor,
         t,
         intercasteHex: INTERCASTE_HEX[intercasteColor],

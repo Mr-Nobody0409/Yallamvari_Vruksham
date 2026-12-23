@@ -42,6 +42,60 @@ def _join_families(db: Session, a_id: int, b_id: int) -> None:
             db.add(FamilyMember(family_id=family_id, member_id=fresh))
 
 
+def _parents_of(db: Session, member_id: int) -> set[int]:
+    return set(
+        db.scalars(
+            select(Relationship.member_a_id).where(
+                Relationship.rel_type == "parent_child",
+                Relationship.member_b_id == member_id,
+            )
+        )
+    )
+
+
+def _ancestors_of(db: Session, member_id: int) -> set[int]:
+    """Every parent, grandparent and so on above this person."""
+    seen: set[int] = set()
+    stack = list(_parents_of(db, member_id))
+    while stack:
+        current = stack.pop()
+        if current in seen:
+            continue
+        seen.add(current)
+        stack.extend(_parents_of(db, current))
+    return seen
+
+
+def _siblings_of(db: Session, member_id: int) -> set[int]:
+    parents = _parents_of(db, member_id)
+    if not parents:
+        return set()
+    siblings: set[int] = set()
+    for parent in parents:
+        siblings.update(
+            db.scalars(
+                select(Relationship.member_b_id).where(
+                    Relationship.rel_type == "parent_child",
+                    Relationship.member_a_id == parent,
+                )
+            )
+        )
+    siblings.discard(member_id)
+    return siblings
+
+
+def _has_spouse_edge(db: Session, a: int, b: int) -> bool:
+    return db.scalar(
+        select(Relationship.id).where(
+            Relationship.rel_type == "spouse",
+            or_(
+                (Relationship.member_a_id == a) & (Relationship.member_b_id == b),
+                (Relationship.member_a_id == b) & (Relationship.member_b_id == a),
+            ),
+        )
+    ) is not None
+
+
 @router.get("", response_model=list[RelationshipOut])
 def list_relationships(
     member_id: int | None = None, db: Session = Depends(get_session)
@@ -72,6 +126,29 @@ def create_relationship(payload: RelationshipIn, db: Session = Depends(get_sessi
     )
     if existing:
         raise HTTPException(409, "This relationship already exists")
+
+    if payload.rel_type == "parent_child":
+        if payload.member_b_id in _ancestors_of(db, payload.member_a_id):
+            raise HTTPException(400, "This link would make a person their own ancestor")
+        if _has_spouse_edge(db, payload.member_a_id, payload.member_b_id):
+            raise HTTPException(400, "A parent and a child cannot also be spouses")
+        if payload.co_parent_id is not None:
+            if payload.co_parent_id in (payload.member_a_id, payload.member_b_id):
+                raise HTTPException(400, "The other parent must be a different member")
+            if not db.get(Member, payload.co_parent_id):
+                raise HTTPException(400, "The other parent does not exist")
+    else:
+        if (
+            payload.member_b_id in _ancestors_of(db, payload.member_a_id)
+            or payload.member_a_id in _ancestors_of(db, payload.member_b_id)
+        ):
+            raise HTTPException(400, "A person cannot marry an ancestor or a descendant")
+        if payload.member_b_id in _siblings_of(db, payload.member_a_id):
+            raise HTTPException(400, "Siblings cannot be spouses")
+        payload = payload.model_copy(
+            update={"co_parent_id": None, "spouse_order": max(0, payload.spouse_order)}
+        )
+
     rel = Relationship(**payload.model_dump())
     db.add(rel)
     db.flush()
