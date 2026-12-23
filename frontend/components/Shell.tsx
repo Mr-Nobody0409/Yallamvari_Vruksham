@@ -13,6 +13,7 @@ import {
   IconClose,
   IconFamily,
   IconHome,
+  IconLink,
   IconLogout,
   IconMenu,
   IconMoon,
@@ -43,6 +44,7 @@ const GROUPS: { title: string; keys: { href: string; key: string; icon: React.Re
     title: "nav.group.explore",
     keys: [
       { href: "/relationships", key: "nav.relationships", icon: <IconRoute />, hint: "Verified shortest path" },
+      { href: "/verified", key: "nav.verified", icon: <IconLink />, hint: "Check and name each link" },
     ],
   },
 ];

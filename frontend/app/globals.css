@@ -235,11 +235,12 @@ body {
 
 /* ---------- Light theme ---------- */
 [data-theme="light"] {
-  --bg: #f4f7f3;
+  --bg: #f2f6f2;
   --panel: #ffffff;
-  --line: rgba(16, 40, 25, 0.12);
-  --text: #16241b;
-  --muted: #5f6b64;
+  --line: rgba(12, 34, 20, 0.18);
+  --text: #0c1a12;
+  --muted: #3c4a42;
+  color-scheme: light;
   background-color: var(--bg);
 }
 
@@ -262,8 +263,11 @@ body {
   background: #fbfdfb;
   border-color: rgba(16, 40, 25, 0.12);
 }
-[data-theme="light"] .label { color: #43514a; }
-[data-theme="light"] .eyebrow { color: #157f42; }
+[data-theme="light"] .label { color: #22332a; font-weight: 600; }
+[data-theme="light"] .eyebrow { color: #0d6b37; letter-spacing: 0.2em; font-weight: 700; }
+[data-theme="light"] .display { font-weight: 600; }
+[data-theme="light"] .muted { color: #3c4a42; }
+[data-theme="light"] .panel { line-height: 1.55; }
 [data-theme="light"] .input {
   background: #ffffff;
   border-color: rgba(16, 40, 25, 0.16);
@@ -317,7 +321,7 @@ body {
 [data-theme="light"] [class*="text-[#98a0ae]"],
 [data-theme="light"] [class*="text-[#b8a7b3]"],
 [data-theme="light"] [class*="text-[#e7c7d7]"] {
-  color: #43514a;
+  color: #2f3d35;
 }
 [data-theme="light"] [class*="text-[#8b93a3]"],
 [data-theme="light"] [class*="text-[#7f879a]"],
@@ -330,7 +334,7 @@ body {
 [data-theme="light"] [class*="text-[#3f4552]"],
 [data-theme="light"] [class*="text-[#5f6674]"],
 [data-theme="light"] [class*="text-[#6b7382]"] {
-  color: #5f6b64;
+  color: #3c4a42;
 }
 [data-theme="light"] [class*="text-[#bbf7d0]"],
 [data-theme="light"] [class*="text-[#dcfce7]"],
@@ -340,7 +344,7 @@ body {
 [data-theme="light"] [class*="text-emerald-300"],
 [data-theme="light"] [class*="text-emerald-400"],
 [data-theme="light"] [class*="text-[#fda4af]"] {
-  color: #15803d;
+  color: #0f6b32;
 }
 [data-theme="light"] [class*="bg-[#07080c]"],
 [data-theme="light"] [class*="bg-[#090b10]"],

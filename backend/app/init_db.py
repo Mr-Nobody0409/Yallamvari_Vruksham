@@ -23,11 +23,16 @@ COLUMNS: dict[str, list[str]] = {
         "generation_override INTEGER",
         "relation_unknown BOOLEAN NOT NULL DEFAULT FALSE",
         "is_adopted BOOLEAN NOT NULL DEFAULT FALSE",
+        "x_offset INTEGER NOT NULL DEFAULT 0",
+        "y_offset INTEGER NOT NULL DEFAULT 0",
     ],
     "relationships": [
         "is_adopted BOOLEAN NOT NULL DEFAULT FALSE",
         "spouse_order INTEGER NOT NULL DEFAULT 0",
         "co_parent_id INTEGER",
+        "label VARCHAR(80) NOT NULL DEFAULT ''",
+        "is_verified BOOLEAN NOT NULL DEFAULT TRUE",
+        "is_divorced BOOLEAN NOT NULL DEFAULT FALSE",
     ],
 }
 

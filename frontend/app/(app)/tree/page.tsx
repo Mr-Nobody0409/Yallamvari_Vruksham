@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, errorText, type Family, type MemberDetail, type TreeData } from "@/lib/api";
 import { usePrefs } from "@/lib/prefs";
@@ -17,7 +17,8 @@ export default function TreePage() {
   const [familyId, setFamilyId] = useState<number | null>(null);
   const [mode, setMode] = useState<Mode>("full");
   const [tree, setTree] = useState<TreeData | null>(null);
-  const [arrange, setArrange] = useState(false);
+  const [branch, setBranch] = useState("");
+  const [moveMode, setMoveMode] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -55,60 +56,54 @@ export default function TreePage() {
   // Do not show the previous family's tree under a new family name.
   useEffect(() => {
     setTree(null);
+    setBranch("");
   }, [mode, familyId]);
 
-  async function moveMember(id: number, generation: number) {
-    try {
-      const member = await api<MemberDetail>(`members/${id}`);
-      await api(`members/${id}`, {
-        method: "PATCH",
-        json: {
-          name: member.name,
-          surname: member.surname,
-          village: member.village,
-          gender: member.gender,
-          is_alive: member.is_alive,
-          dob: member.dob,
-          dod: member.dod,
-          married_from: member.married_from,
-          married_to: member.married_to,
-          birth_order: member.birth_order,
-          generation_override: generation,
-          relation_unknown: member.relation_unknown,
-          is_adopted: member.is_adopted,
-        },
-      });
-      loadTree();
-    } catch (e) {
-      setError(errorText(e));
-    }
+  async function patchMember(id: number, extra: Record<string, unknown>) {
+    const m = await api<MemberDetail>(`members/${id}`);
+    await api(`members/${id}`, {
+      method: "PATCH",
+      json: {
+        name: m.name,
+        surname: m.surname,
+        village: m.village,
+        gender: m.gender,
+        is_alive: m.is_alive,
+        dob: m.dob,
+        dod: m.dod,
+        married_from: m.married_from,
+        married_to: m.married_to,
+        birth_order: m.birth_order,
+        generation_override: m.generation_override,
+        relation_unknown: m.relation_unknown,
+        is_adopted: m.is_adopted,
+        x_offset: m.x_offset ?? 0,
+        y_offset: m.y_offset ?? 0,
+        ...extra,
+      },
+    });
   }
 
-  async function clearArrangement() {
+  async function nudge(id: number, x: number, y: number) {
     if (busy) return;
     setBusy(true);
     try {
-      const list = tree?.nodes.filter((n) => n.generation_override !== null) ?? [];
-      for (const node of list) {
-        const member = await api<MemberDetail>(`members/${node.id}`);
-        await api(`members/${node.id}`, {
-          method: "PATCH",
-          json: {
-            name: member.name,
-            surname: member.surname,
-            village: member.village,
-            gender: member.gender,
-            is_alive: member.is_alive,
-            dob: member.dob,
-            dod: member.dod,
-            married_from: member.married_from,
-            married_to: member.married_to,
-            birth_order: member.birth_order,
-            generation_override: null,
-            relation_unknown: member.relation_unknown,
-            is_adopted: member.is_adopted,
-          },
-        });
+      await patchMember(id, { x_offset: x, y_offset: y });
+      loadTree();
+      setError("");
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function clearPositions() {
+    if (busy || !tree) return;
+    setBusy(true);
+    try {
+      for (const node of tree.nodes.filter((n) => n.x_offset !== 0 || n.y_offset !== 0)) {
+        await patchMember(node.id, { x_offset: 0, y_offset: 0 });
       }
       await loadTree();
       setError("");
@@ -126,6 +121,36 @@ export default function TreePage() {
     api<Family[]>("families").then(setFamilies).catch(() => {});
   }
 
+  // A branch groups the subfamilies that share a surname.
+  const branches = useMemo(
+    () =>
+      [...new Set((tree?.nodes ?? []).map((n) => n.surname.trim()).filter(Boolean))].sort((a, b) =>
+        a.localeCompare(b)
+      ),
+    [tree]
+  );
+
+  const shown = useMemo<TreeData | null>(() => {
+    if (!tree || !branch) return tree;
+    const keep = new Set<number>();
+    const key = branch.trim().toLowerCase();
+    for (const node of tree.nodes) {
+      if (node.surname.trim().toLowerCase() === key) keep.add(node.id);
+    }
+    for (const edge of tree.edges) {
+      if (edge.rel_type === "spouse" && keep.has(edge.from_id)) keep.add(edge.to_id);
+      if (edge.rel_type !== "spouse" && keep.has(edge.from_id)) {
+        const child = tree.nodes.find((n) => n.id === edge.to_id);
+        if (child && child.surname.trim().toLowerCase() === key) keep.add(edge.to_id);
+      }
+    }
+    return {
+      ...tree,
+      nodes: tree.nodes.filter((n) => keep.has(n.id)),
+      edges: tree.edges.filter((e) => keep.has(e.from_id) && keep.has(e.to_id)),
+    };
+  }, [tree, branch]);
+
   const favorites = families.filter((f) => f.is_favorite);
 
   return (
@@ -142,12 +167,12 @@ export default function TreePage() {
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            className={`btn-outline ${arrange ? "border-[#4ade80]/60 text-[#4ade80]" : ""}`}
-            onClick={() => setArrange((v) => !v)}
-            aria-pressed={arrange}
+            className={`btn-outline ${moveMode ? "border-[#4ade80]/60 text-[#4ade80]" : ""}`}
+            onClick={() => setMoveMode((v) => !v)}
+            aria-pressed={moveMode}
           >
             <IconArrange size={15} />
-            {arrange ? t("tree.arrange_on") : t("tree.arrange")}
+            {moveMode ? t("tree.move_on") : t("tree.move")}
           </button>
           {tree && mode === "family" && (
             <StarButton active={tree.family.is_favorite} onClick={toggleFavorite} label={t("common.favorite")} size={22} />
@@ -184,6 +209,21 @@ export default function TreePage() {
                   {f.is_favorite ? "★ " : ""}
                   {f.name}
                   {f.surname ? ` · ${f.surname}` : ""}
+                </option>
+              ))}
+            </select>
+          )}
+          {branches.length > 1 && (
+            <select
+              className="input max-w-48"
+              value={branch}
+              onChange={(e) => setBranch(e.target.value)}
+              aria-label={t("tree.branch")}
+            >
+              <option value="">{t("tree.branch")}: {t("members.all")}</option>
+              {branches.map((name) => (
+                <option key={name} value={name}>
+                  {name}
                 </option>
               ))}
             </select>
@@ -229,29 +269,29 @@ export default function TreePage() {
           <IconTree size={28} className="mx-auto text-[#3f4552]" />
           <p className="mt-3">{t("tree.no_family")}</p>
         </div>
-      ) : tree && tree.nodes.length === 0 ? (
+      ) : shown && shown.nodes.length === 0 ? (
         <div className="panel text-sm text-[#8b93a3]">
           {mode === "full" ? t("tree.full_empty") : t("tree.empty")}
         </div>
-      ) : tree ? (
+      ) : shown ? (
         <>
-          {arrange && (
+          {moveMode && (
             <div className="flex flex-wrap items-center gap-3 rounded-xl border border-[#4ade80]/25 bg-[#4ade80]/[0.06] px-3.5 py-2.5 text-xs text-[#bbf7d0]">
-              <span className="flex-1">{t("tree.arrange_hint")}</span>
-              <button type="button" className="chip" onClick={clearArrangement} disabled={busy}>
-                {busy ? t("common.loading") : t("tree.arrange_clear")}
+              <span className="flex-1">{t("tree.move_hint")}</span>
+              <button type="button" className="chip" onClick={clearPositions} disabled={busy}>
+                {busy ? t("common.loading") : t("tree.move_clear")}
               </button>
             </div>
           )}
           <TreeCanvas
-            data={tree}
+            data={shown}
             intercasteHex={intercasteHex}
             onPick={(id) => router.push(`/members/${id}`)}
-            arrange={arrange}
-            onMove={moveMember}
+            moveMode={moveMode}
+            onNudge={nudge}
           />
           <div className="panel flex flex-wrap items-center gap-5 !py-3.5 text-xs text-[#98a0ae]">
-            <span className="eyebrow">Legend</span>
+            <span className="eyebrow">{t("tree.legend")}</span>
             <span className="flex items-center gap-2">
               <svg width="30" height="10">
                 <line x1="1" y1="5" x2="29" y2="5" stroke="#8a93a6" strokeWidth="2" />
@@ -263,6 +303,12 @@ export default function TreePage() {
                 <line x1="1" y1="5" x2="29" y2="5" stroke="#86efac" strokeWidth="2" />
               </svg>
               {t("tree.legend_spouse")}
+            </span>
+            <span className="flex items-center gap-2">
+              <svg width="30" height="10">
+                <line x1="1" y1="5" x2="29" y2="5" stroke="#f87171" strokeWidth="2.4" strokeDasharray="7 5" />
+              </svg>
+              {t("tree.legend_divorced")}
             </span>
             <span className="flex items-center gap-2">
               <svg width="30" height="10">
@@ -296,12 +342,11 @@ export default function TreePage() {
               {t("member.from_place")}
             </span>
           </div>
-          <p className="text-xs text-[#6f7787]">{t("tree.hint")} {t("tree.hide_hint")}</p>
+          <p className="text-xs text-[#6f7787]">{t("tree.hint")}</p>
         </>
       ) : !loading ? (
         <p className="panel text-sm text-[#8b93a3]">{t("common.no_data")}</p>
       ) : null}
-
     </div>
   );
 }

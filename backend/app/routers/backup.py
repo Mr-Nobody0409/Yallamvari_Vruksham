@@ -70,6 +70,8 @@ def _dump(db: Session) -> dict:
                 "generation_override": m.generation_override,
                 "relation_unknown": m.relation_unknown,
                 "is_adopted": m.is_adopted,
+                "x_offset": m.x_offset or 0,
+                "y_offset": m.y_offset or 0,
             }
             for m in members
         ],
@@ -96,6 +98,9 @@ def _dump(db: Session) -> dict:
                 "is_adopted": r.is_adopted,
                 "spouse_order": r.spouse_order,
                 "co_parent_id": r.co_parent_id,
+                "label": r.label or "",
+                "is_verified": r.is_verified,
+                "is_divorced": r.is_divorced,
             }
             for r in rels
         ],
@@ -234,6 +239,8 @@ def apply_import(db: Session, data: dict, mode: str) -> ImportResult:
                 generation_override=_int(row.get("generation_override")),
                 relation_unknown=bool(row.get("relation_unknown", False)),
                 is_adopted=bool(row.get("is_adopted", False)),
+                x_offset=_int(row.get("x_offset"), 0) or 0,
+                y_offset=_int(row.get("y_offset"), 0) or 0,
             )
             db.add(mem)
             db.flush()
@@ -284,6 +291,9 @@ def apply_import(db: Session, data: dict, mode: str) -> ImportResult:
                     spouse_order=_int(row.get("spouse_order"), 0) or 0,
                     # The backup holds the old member id; point at the new row.
                     co_parent_id=member_map.get(_int(row.get("co_parent_id"), -1)),
+                    label=str(row.get("label", ""))[:80],
+                    is_verified=bool(row.get("is_verified", True)),
+                    is_divorced=bool(row.get("is_divorced", False)),
                 )
             )
             rels += 1

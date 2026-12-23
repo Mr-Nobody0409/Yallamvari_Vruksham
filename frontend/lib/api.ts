@@ -14,8 +14,11 @@ export type MemberBrief = {
   generation_override: number | null;
   relation_unknown: boolean;
   is_adopted: boolean;
+  x_offset: number;
+  y_offset: number;
   generation: number;
   sibling_count: number;
+  marital_status: string;
 };
 
 export const GENDER_HEX: Record<Gender | "unknown", string> = {
@@ -68,6 +71,9 @@ export type Relationship = {
   is_adopted: boolean;
   spouse_order: number;
   co_parent_id: number | null;
+  label: string;
+  is_verified: boolean;
+  is_divorced: boolean;
 };
 export type PathStep = {
   from_id: number;
@@ -110,6 +116,9 @@ export type TreeData = {
     is_adopted: boolean;
     spouse_order: number;
     co_parent_id: number | null;
+    is_divorced?: boolean;
+    is_verified?: boolean;
+    label?: string;
   }[];
   head_ids: number[];
 };

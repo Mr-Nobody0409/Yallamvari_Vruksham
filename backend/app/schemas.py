@@ -33,8 +33,11 @@ class MemberBrief(BaseModel):
     generation_override: int | None = None
     relation_unknown: bool = False
     is_adopted: bool = False
+    x_offset: int = 0
+    y_offset: int = 0
     generation: int = 0
     sibling_count: int = 0
+    marital_status: str = "single"
 
 
 class MemberIn(BaseModel):
@@ -51,6 +54,8 @@ class MemberIn(BaseModel):
     generation_override: int | None = None
     relation_unknown: bool = False
     is_adopted: bool = False
+    x_offset: int = 0
+    y_offset: int = 0
 
 
 class FamilyIn(BaseModel):
@@ -109,6 +114,11 @@ class RelationshipIn(BaseModel):
     is_adopted: bool = False
     spouse_order: int = 0
     co_parent_id: int | None = None
+    label: str = Field(default="", max_length=80)
+    is_verified: bool = True
+    is_divorced: bool = False
+    # Add the chosen co-parent as a second parent of the same child.
+    link_co_parent: bool = False
 
     @field_validator("member_b_id")
     @classmethod
@@ -127,6 +137,17 @@ class RelationshipOut(BaseModel):
     is_intercaste: bool
     is_adopted: bool = False
     spouse_order: int = 0
+    co_parent_id: int | None = None
+    label: str = ""
+    is_verified: bool = True
+    is_divorced: bool = False
+
+
+class RelationshipUpdate(BaseModel):
+    label: str | None = Field(default=None, max_length=80)
+    is_verified: bool | None = None
+    is_divorced: bool | None = None
+    spouse_order: int | None = None
     co_parent_id: int | None = None
 
 
@@ -171,6 +192,9 @@ class TreeEdge(BaseModel):
     is_adopted: bool = False
     spouse_order: int = 0
     co_parent_id: int | None = None
+    is_divorced: bool = False
+    is_verified: bool = True
+    label: str = ""
 
 
 class TreeNode(BaseModel):
@@ -188,6 +212,8 @@ class TreeNode(BaseModel):
     birth_order: int = 0
     relation_unknown: bool = False
     is_adopted: bool = False
+    x_offset: int = 0
+    y_offset: int = 0
 
 
 class TreeOut(BaseModel):

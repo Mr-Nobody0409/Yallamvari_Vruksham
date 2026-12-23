@@ -19,15 +19,41 @@ def _get(db: Session, member_id: int) -> Member:
     return member
 
 
-def _brief(m: Member, generation: int = 0, sibling_count: int = 0) -> MemberBrief:
+def _brief(
+    m: Member, generation: int = 0, sibling_count: int = 0, marital: str = "single"
+) -> MemberBrief:
     out = MemberBrief.model_validate(m)
     out.generation = generation
     out.sibling_count = sibling_count
+    out.marital_status = marital
     return out
 
 
-def _family_data(db: Session) -> tuple[dict[int, int], dict[int, int]]:
-    """Return generation and sibling count for every member."""
+def _marital_map(members: dict[int, Member], rels: list[Relationship]) -> dict[int, str]:
+    """Single, married, divorced or widowed for each member."""
+    state: dict[int, str] = {}
+    for rel in rels:
+        if rel.rel_type != "spouse":
+            continue
+        for mid in (rel.member_a_id, rel.member_b_id):
+            if mid not in members:
+                continue
+            if rel.is_divorced:
+                if state.get(mid) != "married":
+                    state[mid] = "divorced"
+            else:
+                state[mid] = "married"
+    for mid, value in list(state.items()):
+        member = members.get(mid)
+        if value != "married" and member is not None and not member.is_alive:
+            state[mid] = "widowed"
+    return state
+
+
+def _family_data(
+    db: Session,
+) -> tuple[dict[int, int], dict[int, int], dict[int, str]]:
+    """Return generation, sibling count and marital state for every member."""
     rels = list(db.scalars(select(Relationship)))
     parents: dict[int, list[int]] = {}
     for rel in rels:
@@ -84,11 +110,12 @@ def _family_data(db: Session) -> tuple[dict[int, int], dict[int, int]]:
             )
         siblings.discard(child)
         sibling_count[child] = len(siblings)
+    all_members = {m.id: m for m in db.scalars(select(Member))}
     # A manual generation in the tree page wins over the computed one.
-    for member in db.scalars(select(Member)):
+    for member in all_members.values():
         if member.generation_override is not None:
             generation[member.id] = member.generation_override
-    return generation, sibling_count
+    return generation, sibling_count, _marital_map(all_members, rels)
 
 
 @router.get("", response_model=list[MemberBrief])
@@ -99,6 +126,8 @@ def list_members(
     surname: str | None = None,
     generation: int | None = None,
     siblings_only: bool = False,
+    marital: str | None = None,
+    vital: str | None = None,
     limit: int = 2000,
     db: Session = Depends(get_session),
 ):
@@ -116,15 +145,27 @@ def list_members(
         stmt = stmt.where(Member.gender == gender)
     if surname:
         stmt = stmt.where(Member.surname.ilike(surname.strip()))
-    gens, sibling_count = _family_data(db)
+    gens, sibling_count, marital_map = _family_data(db)
     out = [
-        _brief(m, gens.get(m.id, 0), sibling_count.get(m.id, 0))
+        _brief(
+            m, gens.get(m.id, 0), sibling_count.get(m.id, 0), marital_map.get(m.id, "single")
+        )
         for m in db.scalars(stmt)
     ]
     if generation is not None:
         out = [m for m in out if m.generation == generation]
     if siblings_only:
         out = [m for m in out if m.sibling_count > 0]
+    if marital:
+        wanted = marital.strip().lower()
+        if wanted == "with_spouse":
+            out = [m for m in out if m.marital_status in ("married", "divorced", "widowed")]
+        elif wanted:
+            out = [m for m in out if m.marital_status == wanted]
+    if vital == "alive":
+        out = [m for m in out if m.is_alive]
+    elif vital == "deceased":
+        out = [m for m in out if not m.is_alive]
     return out
 
 
@@ -140,10 +181,11 @@ def create_member(payload: MemberIn, db: Session = Depends(get_session)):
 @router.get("/{member_id}", response_model=MemberDetail)
 def get_member(member_id: int, db: Session = Depends(get_session)):
     member = _get(db, member_id)
-    gens, sibling_count = _family_data(db)
+    gens, sibling_count, marital_map = _family_data(db)
     out = MemberDetail.model_validate(member)
     out.generation = gens.get(member_id, 0)
     out.sibling_count = sibling_count.get(member_id, 0)
+    out.marital_status = marital_map.get(member_id, "single")
     out.families = [
         FamilyOut.model_validate(f)
         for f in db.scalars(
@@ -186,11 +228,14 @@ def get_member(member_id: int, db: Session = Depends(get_session)):
     def person_key(m: Member) -> tuple:
         return (m.birth_order or 0, m.dob or m.created_at.date(), m.id)
 
-    out.parents = [_brief(m, gens.get(m.id, 0), sibling_count.get(m.id, 0)) for m in sorted(parents, key=person_key)]
-    out.children = [_brief(m, gens.get(m.id, 0), sibling_count.get(m.id, 0)) for m in sorted(children, key=person_key)]
-    out.siblings = [_brief(m, gens.get(m.id, 0), sibling_count.get(m.id, 0)) for m in sorted(siblings, key=person_key)]
+    def brief(m: Member) -> MemberBrief:
+        return _brief(m, gens.get(m.id, 0), sibling_count.get(m.id, 0), marital_map.get(m.id, "single"))
+
+    out.parents = [brief(m) for m in sorted(parents, key=person_key)]
+    out.children = [brief(m) for m in sorted(children, key=person_key)]
+    out.siblings = [brief(m) for m in sorted(siblings, key=person_key)]
     out.spouses = [
-        _brief(m, gens.get(m.id, 0), sibling_count.get(m.id, 0))
+        brief(m)
         for _, m in sorted(spouse_rows, key=lambda row: (row[0], row[1].id))
     ]
     return out
@@ -217,6 +262,30 @@ def update_member(member_id: int, payload: MemberIn, db: Session = Depends(get_s
 @router.delete("/{member_id}", status_code=204)
 def delete_member(member_id: int, db: Session = Depends(get_session)):
     member = _get(db, member_id)
+    # Keep the children where they are. Removing a parent removes its links,
+    # so without a saved row the child and its whole subtree would jump up.
+    gens, _, _ = _family_data(db)
+    child_ids = list(
+        db.scalars(
+            select(Relationship.member_b_id).where(
+                Relationship.rel_type == "parent_child",
+                Relationship.member_a_id == member_id,
+            )
+        )
+    )
+    for child_id in child_ids:
+        child = db.get(Member, child_id)
+        if child is None:
+            continue
+        other_parent = db.scalar(
+            select(Relationship.id).where(
+                Relationship.rel_type == "parent_child",
+                Relationship.member_b_id == child_id,
+                Relationship.member_a_id != member_id,
+            )
+        )
+        if other_parent is None and child.generation_override is None:
+            child.generation_override = gens.get(child_id, 0)
     for family in db.scalars(select(Family).where(Family.root_member_id == member_id)):
         family.root_member_id = None
     # Some databases run without foreign key checks, so clear the rows that

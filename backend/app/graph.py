@@ -14,6 +14,9 @@ def build_adjacency(db: Session):
     """Undirected adjacency for traversal: node -> list of (neighbour, relationship)."""
     adj: dict[int, list[tuple[int, Relationship]]] = defaultdict(list)
     for rel in db.scalars(select(Relationship)):
+        # An owner-unverified link is not used by the finder.
+        if rel.is_verified is False:
+            continue
         adj[rel.member_a_id].append((rel.member_b_id, rel))
         adj[rel.member_b_id].append((rel.member_a_id, rel))
     return adj
@@ -89,6 +92,10 @@ def path_to_out(db: Session, start: int, edges: list[Relationship] | None) -> Pa
             [a.gender if a else "", b.gender if b else ""],
             [a.birth_order if a else 0, b.birth_order if b else 0],
         )
+        # An owner-written link name replaces the computed word.
+        if rel.label:
+            step_en = rel.label
+            step_phonetic = rel.label
         steps.append(
             PathStep(
                 from_id=cur,

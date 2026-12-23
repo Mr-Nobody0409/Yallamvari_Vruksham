@@ -78,6 +78,9 @@ class Member(Base):
     generation_override: Mapped[int | None] = mapped_column(Integer, nullable=True)
     relation_unknown: Mapped[bool] = mapped_column(Boolean, default=False)
     is_adopted: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Manual spot on the tree, in pixels, added to the computed spot.
+    x_offset: Mapped[int] = mapped_column(Integer, default=0)
+    y_offset: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     links: Mapped[list["FamilyMember"]] = relationship(
@@ -125,4 +128,8 @@ class Relationship(Base):
     is_adopted: Mapped[bool] = mapped_column(Boolean, default=False)
     spouse_order: Mapped[int] = mapped_column(Integer, default=0)
     co_parent_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # Owner-written name for the link, used by the finder and the link page.
+    label: Mapped[str] = mapped_column(String(80), default="")
+    is_verified: Mapped[bool] = mapped_column(Boolean, default=True)
+    is_divorced: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

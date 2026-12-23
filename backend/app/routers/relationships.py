@@ -12,6 +12,7 @@ from ..schemas import (
     PathOut,
     RelationshipIn,
     RelationshipOut,
+    RelationshipUpdate,
     SurnameAnalysis,
     SurnameGroup,
     SurnameLink,
@@ -149,10 +150,54 @@ def create_relationship(payload: RelationshipIn, db: Session = Depends(get_sessi
             update={"co_parent_id": None, "spouse_order": max(0, payload.spouse_order)}
         )
 
-    rel = Relationship(**payload.model_dump())
+    values = payload.model_dump(exclude={"link_co_parent"})
+    rel = Relationship(**values)
     db.add(rel)
     db.flush()
     _join_families(db, payload.member_a_id, payload.member_b_id)
+    # The owner can add both parents in one step, so a child gets a full lineage.
+    other_parent = payload.co_parent_id
+    if (
+        payload.rel_type == "parent_child"
+        and payload.link_co_parent
+        and other_parent is not None
+        and not db.scalar(
+            select(Relationship.id).where(
+                Relationship.rel_type == "parent_child",
+                Relationship.member_a_id == other_parent,
+                Relationship.member_b_id == payload.member_b_id,
+            )
+        )
+    ):
+        db.add(
+            Relationship(
+                rel_type="parent_child",
+                member_a_id=other_parent,
+                member_b_id=payload.member_b_id,
+                is_adopted=payload.is_adopted,
+                co_parent_id=payload.member_a_id,
+                is_verified=payload.is_verified,
+            )
+        )
+        _join_families(db, other_parent, payload.member_b_id)
+    db.commit()
+    db.refresh(rel)
+    return rel
+
+
+@router.patch("/{rel_id}", response_model=RelationshipOut)
+def update_relationship(
+    rel_id: int, payload: RelationshipUpdate, db: Session = Depends(get_session)
+):
+    """Change the owner label, the verified mark or the divorce mark."""
+    rel = db.get(Relationship, rel_id)
+    if not rel:
+        raise HTTPException(404, "Relationship not found")
+    data = payload.model_dump(exclude_none=True)
+    for key, value in data.items():
+        setattr(rel, key, value)
+    if rel.label:
+        rel.label = rel.label.strip()[:80]
     db.commit()
     db.refresh(rel)
     return rel

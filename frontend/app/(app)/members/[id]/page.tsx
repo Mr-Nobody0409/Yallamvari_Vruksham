@@ -45,6 +45,7 @@ export default function MemberDetailPage() {
   const [adopted, setAdopted] = useState(false);
   const [spouseOrder, setSpouseOrder] = useState("1");
   const [coParent, setCoParent] = useState("");
+  const [linkCoParent, setLinkCoParent] = useState(true);
   const [birthOrder, setBirthOrder] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -142,12 +143,15 @@ export default function MemberDetailPage() {
           spouse_order: relType === "spouse" ? Number(spouseOrder) || 0 : 0,
           co_parent_id:
             relType === "parent_child" && direction === "parent" && coParent ? Number(coParent) : null,
+          link_co_parent:
+            relType === "parent_child" && direction === "parent" && Boolean(coParent) && linkCoParent,
         },
       });
       setOtherId("");
       setIntercaste(false);
       setAdopted(false);
       setCoParent("");
+      setLinkCoParent(true);
       load();
     } catch (err) {
       setError(errorText(err));
@@ -322,6 +326,7 @@ export default function MemberDetailPage() {
                   const linked = relationsFor(p.id, section.type);
                   const flagged = section.type === "spouse" && intercasteFor(p.id);
                   const order = section.type === "spouse" ? spouseOrderOf(p.id) : 0;
+                  const divorced = section.type === "spouse" && Boolean(spouseRel(p.id)?.is_divorced);
                   const childOf = section.title === t("member.children") ? childOrderLabel(p.id) : "";
                   const siblingRole =
                     section.title === t("member.siblings")
@@ -342,6 +347,9 @@ export default function MemberDetailPage() {
                             <span className="badge-intercaste" style={{ backgroundColor: intercasteHex }}>
                               {t("member.intercaste")}
                             </span>
+                          )}
+                          {divorced && (
+                            <span className="chip border-rose-400/40 text-rose-300">{t("member.divorced")}</span>
                           )}
                         </div>
                         {linked[0] && (
@@ -475,6 +483,17 @@ export default function MemberDetailPage() {
                 );
               })}
             </select>
+            {coParent && (
+              <label className="mt-2 flex items-center gap-2 text-xs text-[#c3c8d2]">
+                <input
+                  type="checkbox"
+                  checked={linkCoParent}
+                  onChange={(e) => setLinkCoParent(e.target.checked)}
+                  className="accent-[#4ade80]"
+                />
+                {t("member.link_co_parent")}
+              </label>
+            )}
           </div>
         )}
 
@@ -539,6 +558,8 @@ export default function MemberDetailPage() {
                     )}
                     {r.is_adopted && <span className="chip border-violet-400/30 text-violet-300">{t("member.adopted")}</span>}
                     {r.spouse_order > 0 && <span className="chip">{r.spouse_order}</span>}
+                    {r.is_divorced && <span className="chip border-rose-400/40 text-rose-300">{t("member.divorced")}</span>}
+                    {r.label && <span className="chip">{r.label}</span>}
                     {r.is_intercaste && (
                       <span className="badge-intercaste" style={{ backgroundColor: intercasteHex }}>
                         {t("member.intercaste")}

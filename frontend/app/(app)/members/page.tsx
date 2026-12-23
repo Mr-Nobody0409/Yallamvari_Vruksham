@@ -26,6 +26,8 @@ export default function MembersPage() {
   const [gender, setGender] = useState("");
   const [surname, setSurname] = useState("");
   const [generation, setGeneration] = useState("");
+  const [marital, setMarital] = useState("");
+  const [vital, setVital] = useState("");
   const [siblingsOnly, setSiblingsOnly] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -76,10 +78,17 @@ export default function MembersPage() {
         if (gender && m.gender !== gender) return false;
         if (surname && m.surname.trim().toLowerCase() !== surname.toLowerCase()) return false;
         if (generation !== "" && m.generation !== Number(generation)) return false;
+        if (marital) {
+          if (marital === "with_spouse") {
+            if (!["married", "divorced", "widowed"].includes(m.marital_status)) return false;
+          } else if (m.marital_status !== marital) return false;
+        }
+        if (vital === "alive" && !m.is_alive) return false;
+        if (vital === "deceased" && m.is_alive) return false;
         if (siblingsOnly && !(m.sibling_count > 0)) return false;
         return true;
       }),
-    [members, gender, surname, generation, siblingsOnly]
+    [members, gender, surname, generation, marital, vital, siblingsOnly]
   );
 
   async function remove(m: MemberBrief) {
@@ -101,8 +110,12 @@ export default function MembersPage() {
     setGender("");
     setSurname("");
     setGeneration("");
+    setMarital("");
+    setVital("");
     setSiblingsOnly(false);
   }
+
+  const filterCount = [gender, surname, generation, marital, vital].filter(Boolean).length + (siblingsOnly ? 1 : 0);
 
   return (
     <div className="space-y-6">
@@ -162,6 +175,21 @@ export default function MembersPage() {
             <option key={g} value={g}>{t("tree.generation_short")} {g + 1}</option>
           ))}
         </select>
+        <select className="input max-w-44" value={marital} onChange={(e) => setMarital(e.target.value)}
+          aria-label={t("members.filter_marital")}>
+          <option value="">{t("members.filter_marital")}: {t("members.all")}</option>
+          <option value="married">{t("members.married")}</option>
+          <option value="divorced">{t("members.divorced")}</option>
+          <option value="widowed">{t("members.widowed")}</option>
+          <option value="single">{t("members.single")}</option>
+          <option value="with_spouse">{t("members.with_spouse")}</option>
+        </select>
+        <select className="input max-w-40" value={vital} onChange={(e) => setVital(e.target.value)}
+          aria-label={t("members.filter_vital")}>
+          <option value="">{t("members.filter_vital")}: {t("members.all")}</option>
+          <option value="alive">{t("members.alive")}</option>
+          <option value="deceased">{t("members.deceased")}</option>
+        </select>
         <button
           type="button"
           className={`chip ${siblingsOnly ? "border-[#4ade80]/50 text-[#4ade80]" : ""}`}
@@ -169,9 +197,9 @@ export default function MembersPage() {
         >
           {t("members.siblings_only")}
         </button>
-        {(gender || surname || generation !== "" || siblingsOnly) && (
+        {filterCount > 0 && (
           <button type="button" className="chip" onClick={clearFilters}>
-            {t("members.clear_filters")}
+            {t("members.clear_filters")} ({filterCount})
           </button>
         )}
       </div>
@@ -196,9 +224,7 @@ export default function MembersPage() {
         <div className="panel py-10 text-center">
           <IconUsers size={28} className="mx-auto text-[#3f4552]" />
           <p className="mt-3 text-sm text-[#8b93a3]">
-            {q.trim() || gender || surname || generation !== "" || siblingsOnly
-              ? t("members.no_match")
-              : t("members.empty")}
+            {q.trim() || filterCount > 0 ? t("members.no_match") : t("members.empty")}
           </p>
           {members.length > 0 && (
             <button type="button" className="chip mt-4" onClick={clearFilters}>

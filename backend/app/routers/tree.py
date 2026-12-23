@@ -163,6 +163,8 @@ def _build_tree(
             generation_override=m.generation_override,
             relation_unknown=m.relation_unknown,
             is_adopted=m.is_adopted,
+            x_offset=m.x_offset or 0,
+            y_offset=m.y_offset or 0,
         )
         for m in sorted(members.values(), key=_sort_key)
     ]
@@ -175,6 +177,9 @@ def _build_tree(
             is_adopted=r.is_adopted,
             spouse_order=r.spouse_order,
             co_parent_id=r.co_parent_id,
+            is_divorced=r.is_divorced,
+            is_verified=r.is_verified,
+            label=r.label or "",
         )
         for r in rels
     ]
