@@ -180,6 +180,10 @@ async def import_backup(
     # Validate everything first. Only then touch the database.
     _validate_backup(data)
 
+    return apply_import(db, data, mode)
+
+
+def apply_import(db: Session, data: dict, mode: str) -> ImportResult:
     family_map: dict[int, int] = {}
     member_map: dict[int, int] = {}
     skipped = 0
