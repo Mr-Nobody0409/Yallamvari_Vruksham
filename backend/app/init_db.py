@@ -95,6 +95,8 @@ def link_connected_members() -> None:
 def init_db() -> None:
     ensure_schema()
     link_connected_members()
+    if settings.jwt_secret == "change-me-in-env":
+        print("WARNING: JWT_SECRET is still the default value. Set a long random value.")
     if not settings.owner_password_hash:
         print("OWNER_PASSWORD_HASH is empty. Set it before you start the app.")
         return

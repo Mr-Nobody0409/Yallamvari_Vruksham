@@ -29,6 +29,16 @@ def _recent_fails(key: str) -> deque[float]:
     return q
 
 
+def _client_key(request: Request) -> str:
+    """Use the real visitor IP when a proxy such as Render adds the header."""
+    forwarded = request.headers.get("x-forwarded-for")
+    if forwarded:
+        first = forwarded.split(",")[0].strip()
+        if first:
+            return first
+    return request.client.host if request.client else "unknown"
+
+
 @router.post("/login", response_model=TokenOut)
 def login(
     payload: LoginIn,
@@ -36,7 +46,7 @@ def login(
     request: Request,
     db: Session = Depends(get_session),
 ):
-    key = request.client.host if request.client else "unknown"
+    key = _client_key(request)
     fails = _recent_fails(key)
     if len(fails) >= MAX_FAILS:
         raise HTTPException(
