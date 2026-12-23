@@ -1,13 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { api, errorText, type Family, type FamilyDetail, type MemberBrief } from "@/lib/api";
 import { usePrefs } from "@/lib/prefs";
 import { StarButton } from "@/components/StarButton";
 import { Modal } from "@/components/Modal";
 import { FamilyForm } from "@/components/FamilyForm";
-import { IconEdit, IconFamily, IconPlus, IconSearch, IconTrash, IconTree } from "@/components/icons";
+import { IconEdit, IconPlus, IconSearch, IconTrash, IconTree } from "@/components/icons";
 
 export default function FamiliesPage() {
   const { t } = usePrefs();
@@ -19,23 +19,32 @@ export default function FamiliesPage() {
   const [error, setError] = useState("");
   const [editing, setEditing] = useState<Family | null>(null);
   const [showForm, setShowForm] = useState(false);
+  const [busyId, setBusyId] = useState<number | null>(null);
+
+  const requestId = useRef(0);
 
   const load = useCallback(async () => {
+    const id = ++requestId.current;
     setError("");
     try {
       const params = new URLSearchParams();
       if (q.trim()) params.set("q", q.trim());
       if (favOnly) params.set("favorite", "true");
-      setFamilies(await api<Family[]>(`families?${params.toString()}`));
+      const list = await api<Family[]>(`families?${params.toString()}`);
+      if (id !== requestId.current) return;
+      setFamilies(list);
     } catch (e) {
+      if (id !== requestId.current) return;
       setError(errorText(e));
     } finally {
-      setLoading(false);
+      if (id === requestId.current) setLoading(false);
     }
   }, [q, favOnly]);
 
   useEffect(() => {
-    load();
+    // Keep the current list on screen while a new search runs.
+    const id = setTimeout(load, 200);
+    return () => clearTimeout(id);
   }, [load]);
 
   useEffect(() => {
@@ -45,21 +54,29 @@ export default function FamiliesPage() {
   }, []);
 
   async function toggleFavorite(f: Family) {
+    if (busyId !== null) return;
+    setBusyId(f.id);
     try {
       await api(`families/${f.id}/favorite`, { method: "POST" });
-      load();
+      await load();
     } catch (e) {
       setError(errorText(e));
+    } finally {
+      setBusyId(null);
     }
   }
 
   async function remove(f: Family) {
+    if (busyId !== null) return;
     if (!window.confirm(`${t("common.confirm")}\n${f.name}`)) return;
+    setBusyId(f.id);
     try {
       await api(`families/${f.id}`, { method: "DELETE" });
-      load();
+      await load();
     } catch (e) {
       setError(errorText(e));
+    } finally {
+      setBusyId(null);
     }
   }
 
@@ -92,6 +109,8 @@ export default function FamiliesPage() {
             placeholder={t("families.search_ph")}
             value={q}
             onChange={(e) => setQ(e.target.value)}
+            type="search"
+            aria-label={t("common.search")}
           />
         </div>
         <div className="flex rounded-xl border border-white/10 bg-white/[0.03] p-0.5 text-xs">
@@ -116,12 +135,20 @@ export default function FamiliesPage() {
         </div>
       </div>
 
-      {error && <p className="field-error">{error}</p>}
+      {error && (
+        <p className="field-error" role="alert">
+          {error}
+        </p>
+      )}
 
       {loading ? (
-        <p className="panel text-sm text-[#8b93a3]">{t("common.loading")}</p>
+        <p className="panel text-sm text-[#8b93a3]" aria-live="polite">
+          {t("common.loading")}
+        </p>
       ) : families.length === 0 ? (
-        <p className="panel text-sm text-[#8b93a3]">{t("families.empty")}</p>
+        <p className="panel text-sm text-[#8b93a3]">
+          {q.trim() || favOnly ? t("families.no_match") : t("families.empty")}
+        </p>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {families.map((f, i) => (
@@ -177,6 +204,7 @@ export default function FamiliesPage() {
                     type="button"
                     className="btn-ghost px-2 text-xs hover:!bg-rose-500/10 hover:!text-rose-300"
                     onClick={() => remove(f)}
+                    disabled={busyId !== null}
                     aria-label={t("common.delete")}
                     title={t("common.delete")}
                   >
@@ -187,10 +215,6 @@ export default function FamiliesPage() {
             </article>
           ))}
         </div>
-      )}
-
-      {families.length === 0 && !loading && (
-        <IconFamily size={28} className="mx-auto text-[#3f4552]" />
       )}
 
       {showForm && (

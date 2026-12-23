@@ -38,6 +38,7 @@ export default function BackupPage() {
 
   async function upload(e: React.FormEvent) {
     e.preventDefault();
+    if (busy) return;
     setMessage("");
     setError("");
     if (!file) {

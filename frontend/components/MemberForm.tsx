@@ -45,6 +45,8 @@ export function MemberForm({
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    // A rapid second click must not create the same person twice.
+    if (busy) return;
     setBusy(true);
     setError("");
     const dob = parseDisplayDate(dobText);
@@ -74,27 +76,35 @@ export function MemberForm({
         saved = await api<MemberDetail>(`members/${initial.id}`, { method: "PATCH", json: body });
       } else {
         saved = await api<MemberDetail>("members", { method: "POST", json: body });
-        if (familyId) {
-          await api(`families/${familyId}/members?member_id=${saved.id}`, { method: "POST" });
-        }
-        if (relativeAction !== "none" && relatedId) {
-          const other = Number(relatedId);
-          const parentId =
-            relativeAction === "parent" ? saved.id : relativeAction === "child" ? other : saved.id;
-          const childId =
-            relativeAction === "parent" ? other : relativeAction === "child" ? saved.id : other;
-          await api("relationships", {
-            method: "POST",
-            json: {
-              rel_type: relativeAction === "spouse" ? "spouse" : "parent_child",
-              member_a_id: parentId,
-              member_b_id: childId,
-              spouse_order: relativeAction === "spouse" ? Number(spouseOrder) || 1 : 0,
-              co_parent_id: null,
-              is_adopted: false,
-              is_intercaste: false,
-            },
-          });
+        // The person now exists. If a later link fails, keep the person and
+        // report the problem, so a retry cannot create a duplicate.
+        try {
+          if (familyId) {
+            await api(`families/${familyId}/members?member_id=${saved.id}`, { method: "POST" });
+          }
+          if (relativeAction !== "none" && relatedId) {
+            const other = Number(relatedId);
+            const parentId =
+              relativeAction === "parent" ? saved.id : relativeAction === "child" ? other : saved.id;
+            const childId =
+              relativeAction === "parent" ? other : relativeAction === "child" ? saved.id : other;
+            await api("relationships", {
+              method: "POST",
+              json: {
+                rel_type: relativeAction === "spouse" ? "spouse" : "parent_child",
+                member_a_id: parentId,
+                member_b_id: childId,
+                spouse_order: relativeAction === "spouse" ? Number(spouseOrder) || 1 : 0,
+                co_parent_id: null,
+                is_adopted: false,
+                is_intercaste: false,
+              },
+            });
+          }
+        } catch (linkError) {
+          onSaved(saved);
+          setError(`${saved.name} was saved, but the link failed: ${errorText(linkError)}`);
+          return;
         }
       }
       onSaved(saved);
@@ -174,25 +184,21 @@ export function MemberForm({
         </div>
       )}
 
-      {initial && (
-        <>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div>
-              <label className="label" htmlFor="m-dob">{t("member.dob")}</label>
-              <input id="m-dob" type="text" inputMode="numeric" className="input"
-                value={dobText} placeholder="dd/mm/yyyy"
-                onChange={(e) => setDobText(e.target.value)} />
-            </div>
-            <div>
-              <label className="label" htmlFor="m-dod">{t("member.dod")}</label>
-              <input id="m-dod" type="number" min={1} max={9999} className="input"
-                value={deathYear} disabled={isAlive} placeholder={t("member.dod_ph")}
-                onChange={(e) => setDeathYear(e.target.value)} />
-            </div>
-          </div>
-          <p className="text-[11px] text-[#6f7787]">{t("member.date_format")}</p>
-        </>
-      )}
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div>
+          <label className="label" htmlFor="m-dob">{t("member.dob")}</label>
+          <input id="m-dob" type="text" inputMode="numeric" className="input"
+            value={dobText} placeholder="dd/mm/yyyy"
+            onChange={(e) => setDobText(e.target.value)} />
+        </div>
+        <div>
+          <label className="label" htmlFor="m-dod">{t("member.dod")}</label>
+          <input id="m-dod" type="number" min={1} max={9999} className="input"
+            value={deathYear} disabled={isAlive} placeholder={t("member.dod_ph")}
+            onChange={(e) => setDeathYear(e.target.value)} />
+        </div>
+      </div>
+      <p className="text-[11px] text-[#6f7787]">{t("member.date_format")}</p>
 
       <div className="flex flex-wrap gap-4 rounded-xl border border-white/8 bg-black/20 px-3 py-2.5">
         <label className="flex items-center gap-2 text-xs text-[#c3c8d2]">

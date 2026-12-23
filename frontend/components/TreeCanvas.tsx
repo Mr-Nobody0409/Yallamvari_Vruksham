@@ -43,6 +43,11 @@ export function TreeCanvas({
           meta: "#4f5d55",
           tiny: "#5f7d6a",
           edge: "#587a63",
+          band: "rgba(16,40,25,0.04)",
+          bandActive: "rgba(34,197,94,0.14)",
+          bandBorder: "rgba(16,40,25,0.10)",
+          bandActiveBorder: "rgba(34,197,94,0.45)",
+          bandText: "#4b6b57",
         }
       : {
           frame: "#08100b",
@@ -54,11 +59,17 @@ export function TreeCanvas({
           meta: "#98a0ae",
           tiny: "#6f8a78",
           edge: "#7d9a86",
+          band: "rgba(255,255,255,0.025)",
+          bandActive: "rgba(74,222,128,0.10)",
+          bandBorder: "rgba(255,255,255,0.05)",
+          bandActiveBorder: "rgba(74,222,128,0.35)",
+          bandText: "#4d6b57",
         };
   const [view, setView] = useState<View>({ tx: 0, ty: 0, scale: 1 });
   const [dragMember, setDragMember] = useState<{ id: number; gen: number } | null>(null);
   const [hiddenSpouse, setHiddenSpouse] = useState<Set<number>>(new Set());
   const [hiddenChild, setHiddenChild] = useState<Set<number>>(new Set());
+  const [focusedId, setFocusedId] = useState<number | null>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; y: number; tx: number; ty: number; moved: number } | null>(null);
   const lastMoved = useRef(0);
@@ -66,8 +77,15 @@ export function TreeCanvas({
   useEffect(() => {
     setHiddenSpouse(new Set());
     setHiddenChild(new Set());
+    setFocusedId(null);
     setView({ tx: 0, ty: 0, scale: 1 });
   }, [data]);
+
+  const nodeById = useMemo(() => {
+    const map = new Map<number, TreeData["nodes"][number]>();
+    for (const node of data.nodes) map.set(node.id, node);
+    return map;
+  }, [data.nodes]);
 
   const layout = useMemo(() => {
     const byGen = new Map<number, typeof data.nodes>();
@@ -80,8 +98,8 @@ export function TreeCanvas({
     const partner = new Map<number, number>();
     for (const edge of data.edges) {
       if (edge.rel_type !== "spouse" || partner.has(edge.from_id) || partner.has(edge.to_id)) continue;
-      const a = data.nodes.find((n) => n.id === edge.from_id);
-      const b = data.nodes.find((n) => n.id === edge.to_id);
+      const a = nodeById.get(edge.from_id);
+      const b = nodeById.get(edge.to_id);
       if (a && b && a.generation === b.generation) {
         partner.set(edge.from_id, edge.to_id);
         partner.set(edge.to_id, edge.from_id);
@@ -158,12 +176,15 @@ export function TreeCanvas({
 
     const canvasH = Math.max(1, gens.length) * (NODE_H + GAP_Y) + PAD * 2;
     return { pos, canvasW: maxRowW + PAD * 2, canvasH };
-  }, [data]);
+  }, [data, nodeById]);
 
   useEffect(() => {
     const el = wrapRef.current;
     if (!el) return;
     const handler = (e: WheelEvent) => {
+      // A plain wheel or swipe must scroll the page. Only Ctrl/⌘ + wheel (and
+      // a trackpad pinch) zooms the tree.
+      if (!e.ctrlKey && !e.metaKey) return;
       e.preventDefault();
       setView((v) => ({
         ...v,
@@ -178,7 +199,7 @@ export function TreeCanvas({
     setView((v) => ({ ...v, scale: Math.min(2.5, Math.max(0.3, v.scale * factor)) }));
 
   const partnerOrder = (rel: TreeData["edges"][number]) => {
-    const a = data.nodes.find((n) => n.id === rel.from_id);
+    const a = nodeById.get(rel.from_id);
     const female = a ? a.gender === "female" : false;
     const n = rel.spouse_order || 0;
     if (!n) return "";
@@ -249,7 +270,9 @@ export function TreeCanvas({
       )}
       <div
         ref={wrapRef}
-        className="cursor-grab touch-none select-none active:cursor-grabbing"
+        className={`select-none active:cursor-grabbing ${
+          arrange ? "cursor-grab touch-none" : "cursor-grab touch-pan-y"
+        }`}
         style={{
           backgroundImage: `radial-gradient(circle, ${palette.dot} 1px, transparent 1px)`,
           backgroundSize: "26px 26px",
@@ -273,13 +296,16 @@ export function TreeCanvas({
         onPointerLeave={() => {
           drag.current = null;
         }}
+        onPointerCancel={() => {
+          drag.current = null;
+        }}
       >
         <svg
           width="100%"
           viewBox={`0 0 ${layout.canvasW} ${layout.canvasH}`}
           style={{ height: Math.min(760, Math.max(460, layout.canvasH)) }}
-          role="img"
-          aria-label="Family tree"
+          role="group"
+          aria-label={t("tree.title")}
         >
           <g transform={`translate(${view.tx} ${view.ty}) scale(${view.scale})`}>
             {data.edges.map((edge, idx) => {
@@ -376,10 +402,10 @@ export function TreeCanvas({
                     y={PAD + gen * (NODE_H + GAP_Y) - CY + 6}
                     width={layout.canvasW}
                     height={NODE_H + GAP_Y - CY - 6}
-                    fill={dragMember?.gen === gen ? "rgba(74,222,128,0.10)" : "rgba(255,255,255,0.025)"}
-                    stroke={dragMember?.gen === gen ? "rgba(74,222,128,0.35)" : "rgba(255,255,255,0.05)"}
+                    fill={dragMember?.gen === gen ? palette.bandActive : palette.band}
+                    stroke={dragMember?.gen === gen ? palette.bandActiveBorder : palette.bandBorder}
                   />
-                  <text x={10} y={PAD + gen * (NODE_H + GAP_Y) + 6} fontSize={11} fill="#4d6b57">
+                  <text x={10} y={PAD + gen * (NODE_H + GAP_Y) + 6} fontSize={11} fill={palette.bandText}>
                     {t("tree.generation_short").toUpperCase()} {gen + 1}
                   </text>
                 </g>
@@ -397,8 +423,22 @@ export function TreeCanvas({
                 <g
                   key={node.id}
                   transform={`translate(${p.x} ${p.y + offsetY})`}
-                  className={arrange ? "cursor-grab active:cursor-grabbing" : "cursor-pointer"}
+                  className={`outline-none ${arrange ? "cursor-grab active:cursor-grabbing" : "cursor-pointer"}`}
                   opacity={dragging ? 0.92 : 1}
+                  tabIndex={0}
+                  role="link"
+                  aria-label={`${[node.name, node.surname].filter(Boolean).join(" ")}, ${t(
+                    "tree.generation_short"
+                  )} ${node.generation + 1}`}
+                  onFocus={() => setFocusedId(node.id)}
+                  onBlur={() => setFocusedId((id) => (id === node.id ? null : id))}
+                  onKeyDown={(e) => {
+                    if (arrange) return;
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      onPick(node.id);
+                    }
+                  }}
                   onClick={() => {
                     if (arrange) return;
                     if (lastMoved.current < 5) onPick(node.id);
@@ -426,6 +466,16 @@ export function TreeCanvas({
                     if (target !== node.generation) onMove?.(node.id, target);
                   }}
                 >
+                  {focusedId === node.id && (
+                    <circle
+                      cx={CX}
+                      cy={CY}
+                      r={R + 8}
+                      fill="none"
+                      stroke="#22c55e"
+                      strokeWidth={2.5}
+                    />
+                  )}
                   {isRoot && (
                     <>
                       <circle cx={CX} cy={CY} r={R + 4} fill="none" stroke="#4ade80" strokeWidth={1.4} strokeDasharray="3 4" />

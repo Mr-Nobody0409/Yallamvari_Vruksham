@@ -66,7 +66,18 @@ export default function MemberDetailPage() {
   }, [load]);
 
   if (!member) {
-    return error ? <p className="field-error">{error}</p> : <p className="text-sm text-[#8b93a3]">{t("common.loading")}</p>;
+    if (!error) return <p className="text-sm text-[#8b93a3]">{t("common.loading")}</p>;
+    return (
+      <div className="space-y-4">
+        <Link href="/members" className="inline-flex items-center gap-1.5 text-xs text-[#8b93a3] transition hover:text-[#4ade80]">
+          ← {t("common.back")}
+        </Link>
+        <div className="panel space-y-3">
+          <p className="field-error" role="alert">{error}</p>
+          <p className="text-sm text-[#8b93a3]">{t("member.not_found")}</p>
+        </div>
+      </div>
+    );
   }
 
   const nameOf = (id: number) => {
@@ -113,7 +124,7 @@ export default function MemberDetailPage() {
 
   async function addRelationship(e: React.FormEvent) {
     e.preventDefault();
-    if (!otherId) return;
+    if (!otherId || busy) return;
     setBusy(true);
     setError("");
     try {
@@ -282,7 +293,11 @@ export default function MemberDetailPage() {
         </div>
       </div>
 
-      {error && <p className="field-error">{error}</p>}
+      {error && (
+        <p className="field-error" role="alert">
+          {error}
+        </p>
+      )}
 
       {member.relation_unknown && (
         <div className="panel flex flex-wrap items-center gap-3 border-amber-400/25 !bg-amber-400/[0.05]">
@@ -355,7 +370,7 @@ export default function MemberDetailPage() {
       </div>
 
       <form onSubmit={saveBirthOrder} className="panel flex flex-wrap items-end gap-3">
-        <div className="min-w-56 flex-1">
+        <div className="min-w-0 flex-1">
           <h2 className="display text-base text-[#e6efe9]">{t("member.birth_order")}</h2>
           <p className="mt-1 text-xs text-[#7f879a]">{t("member.birth_order_hint")}</p>
         </div>

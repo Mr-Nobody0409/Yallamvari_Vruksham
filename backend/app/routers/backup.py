@@ -25,6 +25,16 @@ def _date(value) -> date | None:
         return None
 
 
+def _int(value, default: int | None = None) -> int | None:
+    """Never raise on a bad number in a hand-edited backup file."""
+    try:
+        if value is None or value == "":
+            return default
+        return int(value)
+    except (TypeError, ValueError):
+        return default
+
+
 def _dump(db: Session) -> dict:
     families = list(db.scalars(select(Family).order_by(Family.id)))
     members = list(db.scalars(select(Member).order_by(Member.id)))
@@ -164,8 +174,9 @@ async def import_backup(
         )
         db.add(fam)
         db.flush()
-        if row.get("id") is not None:
-            family_map[int(row["id"])] = fam.id
+        old_id = _int(row.get("id"))
+        if old_id is not None:
+            family_map[old_id] = fam.id
 
     for row in data["members"]:
         if not isinstance(row, dict) or not str(row.get("name", "")).strip():
@@ -181,27 +192,24 @@ async def import_backup(
             dod=_date(row.get("dod")),
             married_from=str(row.get("married_from", ""))[:120],
             married_to=str(row.get("married_to", ""))[:120],
-            birth_order=int(row.get("birth_order") or 0),
-            generation_override=(
-                int(row["generation_override"])
-                if row.get("generation_override") is not None
-                else None
-            ),
+            birth_order=_int(row.get("birth_order"), 0) or 0,
+            generation_override=_int(row.get("generation_override")),
             relation_unknown=bool(row.get("relation_unknown", False)),
             is_adopted=bool(row.get("is_adopted", False)),
         )
         db.add(mem)
         db.flush()
-        if row.get("id") is not None:
-            member_map[int(row["id"])] = mem.id
+        old_id = _int(row.get("id"))
+        if old_id is not None:
+            member_map[old_id] = mem.id
 
     links = 0
     for row in data.get("family_members", []):
         if not isinstance(row, dict):
             skipped += 1
             continue
-        fid = family_map.get(int(row.get("family_id", -1)))
-        mid = member_map.get(int(row.get("member_id", -1)))
+        fid = family_map.get(_int(row.get("family_id"), -1))
+        mid = member_map.get(_int(row.get("member_id"), -1))
         if fid and mid and not db.get(FamilyMember, (fid, mid)):
             db.add(FamilyMember(family_id=fid, member_id=mid))
             links += 1
@@ -211,8 +219,8 @@ async def import_backup(
         if not isinstance(row, dict) or row.get("rel_type") not in ("parent_child", "spouse"):
             skipped += 1
             continue
-        a = member_map.get(int(row.get("member_a_id", -1)))
-        b = member_map.get(int(row.get("member_b_id", -1)))
+        a = member_map.get(_int(row.get("member_a_id"), -1))
+        b = member_map.get(_int(row.get("member_b_id"), -1))
         if not a or not b or a == b:
             skipped += 1
             continue
@@ -224,7 +232,8 @@ async def import_backup(
                 is_intercaste=bool(row.get("is_intercaste", False)),
                 is_adopted=bool(row.get("is_adopted", False)),
                 spouse_order=int(row.get("spouse_order") or 0),
-                co_parent_id=int(row["co_parent_id"]) if row.get("co_parent_id") else None,
+                # The backup holds the old member id; point at the new row.
+                co_parent_id=member_map.get(_int(row.get("co_parent_id"), -1)),
             )
         )
         rels += 1
@@ -233,8 +242,8 @@ async def import_backup(
     for row in data.get("families", []):
         if not isinstance(row, dict):
             continue
-        fid = family_map.get(int(row.get("id", -1))) if row.get("id") is not None else None
-        mid = member_map.get(int(row.get("root_member_id") or -1))
+        fid = family_map.get(_int(row.get("id"), -1))
+        mid = member_map.get(_int(row.get("root_member_id"), -1))
         if fid and mid:
             fam = db.get(Family, fid)
             if fam:
@@ -246,7 +255,7 @@ async def import_backup(
         if not isinstance(row, dict) or not str(row.get("data", "")).strip():
             skipped += 1
             continue
-        fid = family_map.get(int(row.get("family_id", -1)))
+        fid = family_map.get(_int(row.get("family_id"), -1))
         if not fid:
             skipped += 1
             continue

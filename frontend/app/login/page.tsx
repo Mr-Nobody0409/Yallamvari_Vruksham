@@ -18,11 +18,16 @@ export default function LoginPage() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const target = params.get("next");
-    if (target && target.startsWith("/")) setNext(target);
+    // Only a same-site path is allowed. "//host" and "/\\host" would send the
+    // owner to another website after sign-in.
+    if (target && target.startsWith("/") && !target.startsWith("//") && !target.startsWith("/\\")) {
+      setNext(target);
+    }
   }, []);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (busy) return;
     setBusy(true);
     setError("");
     try {
@@ -102,8 +107,7 @@ export default function LoginPage() {
             <h2 className="display mt-2 text-2xl text-[#e9f2ec]">{t("login.title")}</h2>
             <p className="mt-1.5 text-xs leading-relaxed text-[#8b93a3]">{t("login.subtitle")}</p>
 
-            <form onSubmit={submit} className="mt-6 space-y-4">
-              <div>
+            <form onSubmit={submit} className="mt-6 space-y-4">              <div>
                 <label className="label" htmlFor="username">
                   {t("login.username")}
                 </label>
@@ -111,6 +115,7 @@ export default function LoginPage() {
                   id="username"
                   className="input"
                   autoComplete="username"
+                  autoFocus
                   required
                   placeholder={t("login.placeholder_user")}
                   value={username}
@@ -132,8 +137,12 @@ export default function LoginPage() {
                   onChange={(e) => setPassword(e.target.value)}
                 />
               </div>
-              {error && <p className="field-error">{error}</p>}
-              <button type="submit" className="btn-primary w-full" disabled={busy}>
+              {error && (
+                <p className="field-error" role="alert">
+                  {error}
+                </p>
+              )}
+              <button type="submit" className="btn-primary w-full" disabled={busy} aria-busy={busy}>
                 {busy ? t("common.loading") : t("login.signin")}
               </button>
             </form>

@@ -19,6 +19,8 @@ export default function TreePage() {
   const [tree, setTree] = useState<TreeData | null>(null);
   const [arrange, setArrange] = useState(false);
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -34,18 +36,26 @@ export default function TreePage() {
   }, []);
 
   const loadTree = useCallback(async () => {
+    setLoading(true);
     try {
       const path = mode === "full" || !familyId ? "tree/full" : `tree/family/${familyId}`;
       setTree(await api<TreeData>(path));
       setError("");
     } catch (e) {
       setError(errorText(e));
+    } finally {
+      setLoading(false);
     }
   }, [mode, familyId]);
 
   useEffect(() => {
     loadTree();
   }, [loadTree]);
+
+  // Do not show the previous family's tree under a new family name.
+  useEffect(() => {
+    setTree(null);
+  }, [mode, familyId]);
 
   async function moveMember(id: number, generation: number) {
     try {
@@ -75,6 +85,8 @@ export default function TreePage() {
   }
 
   async function clearArrangement() {
+    if (busy) return;
+    setBusy(true);
     try {
       const list = tree?.nodes.filter((n) => n.generation_override !== null) ?? [];
       for (const node of list) {
@@ -98,9 +110,12 @@ export default function TreePage() {
           },
         });
       }
-      loadTree();
+      await loadTree();
+      setError("");
     } catch (e) {
       setError(errorText(e));
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -129,6 +144,7 @@ export default function TreePage() {
             type="button"
             className={`btn-outline ${arrange ? "border-[#4ade80]/60 text-[#4ade80]" : ""}`}
             onClick={() => setArrange((v) => !v)}
+            aria-pressed={arrange}
           >
             <IconArrange size={15} />
             {arrange ? t("tree.arrange_on") : t("tree.arrange")}
@@ -196,9 +212,19 @@ export default function TreePage() {
         </div>
       )}
 
-      {error && <p className="field-error">{error}</p>}
+      {error && (
+        <p className="field-error" role="alert">
+          {error}
+        </p>
+      )}
 
-      {families.length === 0 && mode === "family" ? (
+      {loading && !tree && (
+        <p className="panel text-sm text-[#8b93a3]" aria-live="polite">
+          {t("common.loading")}
+        </p>
+      )}
+
+      {!loading && families.length === 0 && mode === "family" ? (
         <div className="panel py-10 text-center text-sm text-[#8b93a3]">
           <IconTree size={28} className="mx-auto text-[#3f4552]" />
           <p className="mt-3">{t("tree.no_family")}</p>
@@ -212,8 +238,8 @@ export default function TreePage() {
           {arrange && (
             <div className="flex flex-wrap items-center gap-3 rounded-xl border border-[#4ade80]/25 bg-[#4ade80]/[0.06] px-3.5 py-2.5 text-xs text-[#bbf7d0]">
               <span className="flex-1">{t("tree.arrange_hint")}</span>
-              <button type="button" className="chip" onClick={clearArrangement}>
-                {t("tree.arrange_clear")}
+              <button type="button" className="chip" onClick={clearArrangement} disabled={busy}>
+                {busy ? t("common.loading") : t("tree.arrange_clear")}
               </button>
             </div>
           )}
@@ -272,9 +298,9 @@ export default function TreePage() {
           </div>
           <p className="text-xs text-[#6f7787]">{t("tree.hint")} {t("tree.hide_hint")}</p>
         </>
-      ) : (
-        <p className="text-sm text-[#8b93a3]">{t("common.loading")}</p>
-      )}
+      ) : !loading ? (
+        <p className="panel text-sm text-[#8b93a3]">{t("common.no_data")}</p>
+      ) : null}
 
     </div>
   );

@@ -149,7 +149,11 @@ export async function api<T = unknown>(
     cache: "no-store",
   });
   if (res.status === 401 && !path.startsWith("auth/")) {
-    if (typeof window !== "undefined") window.location.href = "/login";
+    if (typeof window !== "undefined" && window.location.pathname !== "/login") {
+      // Keep the page the owner wanted so the sign-in can return there.
+      const next = window.location.pathname + window.location.search;
+      window.location.href = next === "/" ? "/login" : `/login?next=${encodeURIComponent(next)}`;
+    }
     throw new ApiError(401, "Not authenticated");
   }
   if (!res.ok) {

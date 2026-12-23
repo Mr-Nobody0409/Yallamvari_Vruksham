@@ -18,10 +18,12 @@ export default function DashboardPage() {
   const { t } = usePrefs();
   const [stats, setStats] = useState<Stats | null>(null);
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
     try {
       setStats(await api<Stats>("stats"));
+      setError("");
     } catch (e) {
       setError(errorText(e));
     }
@@ -32,26 +34,34 @@ export default function DashboardPage() {
   }, [load]);
 
   async function toggleFavorite(id: number) {
-    await api(`families/${id}/favorite`, { method: "POST" });
-    load();
+    if (busy) return;
+    setBusy(true);
+    try {
+      await api(`families/${id}/favorite`, { method: "POST" });
+      await load();
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setBusy(false);
+    }
   }
 
   const cards = [
     {
       label: t("dash.total_families"),
-      value: stats?.total_families ?? 0,
+      value: stats ? stats.total_families : "—",
       href: "/families",
       icon: <IconFamily size={18} />,
     },
     {
       label: t("dash.total_members"),
-      value: stats?.total_members ?? 0,
+      value: stats ? stats.total_members : "—",
       href: "/members",
       icon: <IconUsers size={18} />,
     },
     {
       label: t("dash.total_relationships"),
-      value: stats?.total_relationships ?? 0,
+      value: stats ? stats.total_relationships : "—",
       href: "/relationships",
       icon: <IconTree size={18} />,
     },
@@ -96,7 +106,11 @@ export default function DashboardPage() {
         </div>
       </section>
 
-      {error && <p className="field-error">{error}</p>}
+      {error && (
+        <p className="field-error" role="alert">
+          {error}
+        </p>
+      )}
 
       <div className="grid gap-4 sm:grid-cols-3">
         {cards.map((c, i) => (

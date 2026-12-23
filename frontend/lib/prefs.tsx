@@ -31,6 +31,10 @@ export function PrefsProvider({ children }: { children: React.ReactNode }) {
     try {
       const saved = JSON.parse(localStorage.getItem(KEY) || "{}");
       if (saved.theme === "light" || saved.theme === "dark") setThemeState(saved.theme);
+      else if (typeof window !== "undefined" && window.matchMedia) {
+        // No choice saved yet: follow the operating system like the head script.
+        setThemeState(window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+      }
       if (saved.intercasteColor === "purple" || saved.intercasteColor === "amber")
         setColorState(saved.intercasteColor);
     } catch {

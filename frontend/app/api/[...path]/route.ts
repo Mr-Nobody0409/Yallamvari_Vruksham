@@ -1,4 +1,4 @@
-import { NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 
 const BACKEND = (process.env.BACKEND_URL || "http://localhost:8000").replace(/\/$/, "");
 
@@ -19,13 +19,20 @@ async function proxy(req: NextRequest, ctx: { params: Promise<{ path: string[] }
   });
 
   const hasBody = !["GET", "HEAD"].includes(req.method);
-  const res = await fetch(target, {
-    method: req.method,
-    headers,
-    body: hasBody ? await req.arrayBuffer() : undefined,
-    redirect: "manual",
-    cache: "no-store",
-  });
+  let res: Response;
+  try {
+    res = await fetch(target, {
+      method: req.method,
+      headers,
+      body: hasBody ? await req.arrayBuffer() : undefined,
+      redirect: "manual",
+      cache: "no-store",
+      // A cold Render service can take a while; do not hang the browser forever.
+      signal: AbortSignal.timeout(60000),
+    });
+  } catch {
+    return NextResponse.json({ detail: "The server did not answer. Try again." }, { status: 504 });
+  }
 
   const out = new Headers();
   res.headers.forEach((value, key) => {

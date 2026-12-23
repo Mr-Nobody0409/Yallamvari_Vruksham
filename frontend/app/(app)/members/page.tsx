@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { api, errorText, fullName, genderHex, type MemberBrief, type MemberDetail } from "@/lib/api";
 import { usePrefs } from "@/lib/prefs";
@@ -31,20 +31,31 @@ export default function MembersPage() {
   const [error, setError] = useState("");
   const [editing, setEditing] = useState<MemberBrief | null>(null);
   const [showForm, setShowForm] = useState(false);
+  const [busyId, setBusyId] = useState<number | null>(null);
+
+  // A slow answer for an old search must not overwrite a newer one.
+  const requestId = useRef(0);
 
   const load = useCallback(async () => {
+    const id = ++requestId.current;
     try {
       const params = new URLSearchParams();
+      params.set("limit", "2000");
       if (q.trim()) params.set("q", q.trim());
-      setMembers(await api<MemberBrief[]>(`members?${params.toString()}`));
+      const list = await api<MemberBrief[]>(`members?${params.toString()}`);
+      if (id !== requestId.current) return;
+      setMembers(list);
+      setError("");
     } catch (e) {
+      if (id !== requestId.current) return;
       setError(errorText(e));
     } finally {
-      setLoading(false);
+      if (id === requestId.current) setLoading(false);
     }
   }, [q]);
 
   useEffect(() => {
+    // Keep the current list on screen while a new search runs.
     const id = setTimeout(load, 200);
     return () => clearTimeout(id);
   }, [load]);
@@ -72,12 +83,17 @@ export default function MembersPage() {
   );
 
   async function remove(m: MemberBrief) {
+    if (busyId !== null) return;
     if (!window.confirm(`${t("common.confirm")}\n${m.name} ${m.surname}`)) return;
+    setBusyId(m.id);
     try {
       await api(`members/${m.id}`, { method: "DELETE" });
-      load();
+      await load();
+      setError("");
     } catch (e) {
       setError(errorText(e));
+    } finally {
+      setBusyId(null);
     }
   }
 
@@ -113,13 +129,15 @@ export default function MembersPage() {
       </div>
 
       <div className="flex flex-wrap items-end gap-2">
-        <div className="flex min-w-56 flex-1 items-center gap-2 rounded-xl border border-white/10 bg-black/25 px-3 py-2 focus-within:border-[#4ade80]/50">
+        <div className="flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-white/10 bg-black/25 px-3 py-2 focus-within:border-[#4ade80]/50">
           <IconSearch size={15} className="text-[#7f879a]" />
           <input
             className="w-full bg-transparent text-sm text-[#eae6dc] outline-none placeholder:text-[#6b7382]"
             placeholder={t("members.search_ph")}
-            defaultValue={q}
-            onInput={(e) => setQ(e.currentTarget.value)}
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            type="search"
+            aria-label={t("common.search")}
             autoComplete="off"
           />
         </div>
@@ -158,14 +176,35 @@ export default function MembersPage() {
         )}
       </div>
 
-      {error && <p className="field-error">{error}</p>}
+      {error && (
+        <p className="field-error" role="alert">
+          {error}
+        </p>
+      )}
+
+      {!loading && !error && (
+        <p className="text-xs text-[#6f7787]" aria-live="polite">
+          {shown.length} / {members.length}
+        </p>
+      )}
 
       {loading ? (
-        <p className="panel text-sm text-[#8b93a3]">{t("common.loading")}</p>
+        <p className="panel text-sm text-[#8b93a3]" aria-live="polite">
+          {t("common.loading")}
+        </p>
       ) : shown.length === 0 ? (
         <div className="panel py-10 text-center">
           <IconUsers size={28} className="mx-auto text-[#3f4552]" />
-          <p className="mt-3 text-sm text-[#8b93a3]">{t("members.empty")}</p>
+          <p className="mt-3 text-sm text-[#8b93a3]">
+            {q.trim() || gender || surname || generation !== "" || siblingsOnly
+              ? t("members.no_match")
+              : t("members.empty")}
+          </p>
+          {members.length > 0 && (
+            <button type="button" className="chip mt-4" onClick={clearFilters}>
+              {t("members.clear_filters")}
+            </button>
+          )}
         </div>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -174,7 +213,7 @@ export default function MembersPage() {
             return (
               <div
                 key={m.id}
-                className="panel-hover rise flex items-center gap-3 !p-3.5"
+                className="panel-hover rise flex min-w-0 items-center gap-3 !p-3.5"
                 style={{ animationDelay: `${Math.min(i, 12) * 35}ms` }}
               >
                 <span
@@ -216,6 +255,7 @@ export default function MembersPage() {
                     type="button"
                     className="btn-ghost px-2 text-xs hover:!bg-rose-500/10 hover:!text-rose-300"
                     onClick={() => remove(m)}
+                    disabled={busyId !== null}
                     title={t("common.delete")}
                     aria-label={t("common.delete")}
                   >

@@ -99,10 +99,10 @@ def list_members(
     surname: str | None = None,
     generation: int | None = None,
     siblings_only: bool = False,
-    limit: int = 500,
+    limit: int = 2000,
     db: Session = Depends(get_session),
 ):
-    stmt = select(Member).order_by(Member.created_at.asc(), Member.id.asc()).limit(min(limit, 2000))
+    stmt = select(Member).order_by(Member.created_at.asc(), Member.id.asc()).limit(max(1, min(limit, 5000)))
     if family_id:
         stmt = stmt.join(FamilyMember, FamilyMember.member_id == Member.id).where(
             FamilyMember.family_id == family_id

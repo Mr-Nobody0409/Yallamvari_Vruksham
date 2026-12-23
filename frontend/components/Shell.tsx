@@ -348,7 +348,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <main className="relative mx-auto w-full max-w-[1440px] px-4 py-6 md:px-8 md:py-9">{children}</main>
+        <main id="main" tabIndex={-1} className="relative mx-auto w-full max-w-[1440px] px-4 py-6 outline-none md:px-8 md:py-9">{children}</main>
       </div>
 
     </div>

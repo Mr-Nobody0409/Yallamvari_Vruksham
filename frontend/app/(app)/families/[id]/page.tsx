@@ -195,7 +195,7 @@ export default function FamilyDetailPage() {
         )}
 
         <form onSubmit={addExisting} className="mt-4 flex flex-wrap items-end gap-2 border-t border-white/8 pt-4">
-          <div className="min-w-52 flex-1">
+          <div className="min-w-0 flex-1">
             <label className="label" htmlFor="add-existing">
               {t("family.add_existing")}
             </label>
