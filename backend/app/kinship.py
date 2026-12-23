@@ -165,8 +165,8 @@ def relation_labels(
 
     if dirs == ("parent", "parent", "child"):
         parent = gend(1)  # father or mother
-        relative = gend(2)  # their brother or sister
-        word = _elder_word(order(1), order(2))
+        relative = gend(3)  # their brother or sister
+        word = _elder_word(order(1), order(3))
         if parent == "male":
             if relative == "male":
                 if word == "elder":
@@ -198,7 +198,7 @@ def relation_labels(
         return _row("Uncle or aunt", "బాబాయి / పెద్దమ్మ", "Babai / Peddamma")
 
     if dirs == ("parent", "child", "child"):
-        sibling = gend(1)
+        sibling = gend(2)
         if sibling == "female":
             return _pick(
                 gend(end),
@@ -222,7 +222,7 @@ def relation_labels(
 
     if dirs == ("parent", "parent", "child", "child"):
         parent = gend(1)
-        aunt_or_uncle = gend(2)
+        aunt_or_uncle = gend(3)
         parallel = (parent == "male" and aunt_or_uncle == "male") or (
             parent == "female" and aunt_or_uncle == "female"
         )
@@ -279,7 +279,7 @@ def relation_labels(
         )
 
     if dirs == ("parent", "child", "spouse"):
-        sibling = gend(1)
+        sibling = gend(2)
         if sibling == "female":
             return _row("Sister's husband", "బావ", "Bava")
         if sibling == "male":
@@ -300,7 +300,7 @@ def relation_labels(
         )
 
     if dirs == ("child", "child", "spouse"):
-        grandchild = gend(1)
+        grandchild = gend(2)
         if grandchild == "male":
             return _row("Grandson's wife", "మనవడి భార్య", "Manavadi Bharya")
         if grandchild == "female":
